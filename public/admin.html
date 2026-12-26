@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -27,7 +26,7 @@
         .wrap { max-width: 760px; margin: 0 auto; padding: 14px; }
         .topbar {
             display: flex; align-items: center; justify-content: space-between;
-            padding: 12px 0 16px; border-bottom: 1px solid var(--border); margin-bottom: 14px;
+            padding: 12px 0 14px; border-bottom: 1px solid var(--border); margin-bottom: 14px;
         }
         .brand { font-size: 18px; font-weight: 800; letter-spacing: 0.4px; color: var(--accent); }
         .brand small { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
@@ -43,20 +42,31 @@
         .btn-red { background: rgba(239,68,68,.15); color: #f87171; border-color: rgba(239,68,68,.38); }
         .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
 
-        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
         .stat {
-            background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
-            text-align: center;
+            background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 11px;
+            text-align: center; cursor: pointer;
         }
         .stat b { font-size: 22px; display: block; color: var(--accent); }
         .stat span { font-size: 11px; color: var(--muted); }
 
+        .tabs {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+            background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+            padding: 5px; margin-bottom: 12px;
+        }
+        .tab-btn {
+            border: none; background: transparent; color: var(--muted); font-size: 13px; font-weight: 700;
+            padding: 9px 8px; border-radius: 8px; cursor: pointer; transition: 0.15s;
+        }
+        .tab-btn.active { background: var(--card-2); color: var(--accent); border: 1px solid rgba(0,212,255,.35); }
+
         .search-row { display: flex; gap: 8px; margin-bottom: 14px; }
-        input, select, textarea {
+        input, select {
             width: 100%; background: var(--card); border: 1px solid var(--border); color: var(--text);
             padding: 11px 12px; border-radius: 10px; font-size: 14px; outline: none;
         }
-        input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+        input:focus, select:focus { border-color: var(--accent); }
 
         .card {
             background: var(--card); border: 1px solid var(--border); border-radius: 14px;
@@ -80,9 +90,9 @@
         .dev-title { font-size: 11px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
         .dev-item {
             display: flex; align-items: center; justify-content: space-between; gap: 8px;
-            background: var(--card-2); padding: 7px 10px; border-radius: 8px; margin-bottom: 6px; font-size: 12px;
+            background: var(--card-2); padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; font-size: 12px;
         }
-        .dev-item small { color: var(--muted); display: block; font-size: 11px; }
+        .dev-item small { color: var(--muted); display: block; font-size: 11px; margin-top: 2px; }
 
         .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 
@@ -122,7 +132,7 @@
             position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%);
             background: #0f172a; border: 1px solid var(--accent); color: var(--text);
             padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none; z-index: 90;
-            box-shadow: 0 8px 24px rgba(0,0,0,.5);
+            box-shadow: 0 8px 24px rgba(0,0,0,.5); max-width: 92vw; text-align: center;
         }
     </style>
 </head>
@@ -150,9 +160,14 @@
     </div>
 
     <div class="stats">
-        <div class="stat"><b id="stTotal">0</b><span>Tổng khách</span></div>
-        <div class="stat"><b id="stActive" style="color:#4ade80;">0</b><span>Đang hoạt động</span></div>
-        <div class="stat"><b id="stTrials" style="color:#fbbf24;">0</b><span>Máy dùng thử</span></div>
+        <div class="stat" onclick="switchTab('customers')"><b id="stTotal">0</b><span>Khách trả tiền</span></div>
+        <div class="stat" onclick="switchTab('customers')"><b id="stActive" style="color:#4ade80;">0</b><span>Đang hoạt động</span></div>
+        <div class="stat" onclick="switchTab('trials')"><b id="stTrials" style="color:#fbbf24;">0</b><span>Máy dùng thử</span></div>
+    </div>
+
+    <div class="tabs">
+        <button id="tabCustomers" class="tab-btn active" onclick="switchTab('customers')">Khách bản quyền</button>
+        <button id="tabTrials" class="tab-btn" onclick="switchTab('trials')">Danh sách Dùng thử</button>
     </div>
 
     <div class="search-row">
@@ -169,6 +184,7 @@
     <div class="modal">
         <h3 id="modalTitle">Cấp quyền khách hàng mới</h3>
         <input type="hidden" id="fId" />
+        <input type="hidden" id="fUpgradeTrialId" />
 
         <div class="field">
             <label>Gmail khách hàng (Bắt buộc)</label>
@@ -185,13 +201,13 @@
         <div class="field">
             <label>Thời hạn bản quyền</label>
             <div class="chips">
-                <div class="chip" data-mode="days" data-val="7" onclick="pickChip(this)">7 ngày</div>
+                <div class="chip" data-mode="days" data-val="30" onclick="pickChip(this)">1 tháng</div>
                 <div class="chip" data-mode="days" data-val="180" onclick="pickChip(this)">6 tháng</div>
                 <div class="chip active" data-mode="days" data-val="365" onclick="pickChip(this)">1 năm</div>
                 <div class="chip" data-mode="lifetime" data-val="0" onclick="pickChip(this)">Vĩnh viễn</div>
             </div>
             <input id="fDate" type="date" onchange="clearChips()" />
-            <small style="color:var(--muted);font-size:11px;">Chọn nút nhanh ở trên hoặc tự chọn ngày hết hạn.</small>
+            <small style="color:var(--muted);font-size:11px;">Chọn nhanh ở trên hoặc tự chọn ngày hết hạn.</small>
         </div>
         <div class="field">
             <label>Số máy tối đa</label>
@@ -208,7 +224,7 @@
 
         <div style="display:flex;gap:8px;margin-top:16px;">
             <button class="btn" style="flex:1;justify-content:center;" onclick="closeModal()">Hủy</button>
-            <button class="btn btn-primary" style="flex:2;justify-content:center;" onclick="saveCustomer()">LƯU BẢN QUYỀN</button>
+            <button id="btnModalSave" class="btn btn-primary" style="flex:2;justify-content:center;" onclick="saveCustomer()">LƯU BẢN QUYỀN</button>
         </div>
     </div>
 </div>
@@ -218,6 +234,8 @@
 <script>
     const PASS_KEY = 'ttfl_admin_pass_v2';
     let allCustomers = [];
+    let allTrials = [];
+    let activeTab = 'customers';
     let selectedMode = 'days';
     let selectedDays = 365;
     let searchTimer = null;
@@ -235,7 +253,19 @@
         el.textContent = msg;
         el.style.display = 'block';
         clearTimeout(el._t);
-        el._t = setTimeout(() => el.style.display = 'none', 2800);
+        el._t = setTimeout(() => el.style.display = 'none', 3000);
+    }
+
+    function fmtDate(d) {
+        if (!d) return 'Vĩnh viễn';
+        return new Date(d).toLocaleDateString('vi-VN');
+    }
+
+    function fmtDateTime(d) {
+        if (!d) return 'Chưa rõ';
+        const dt = new Date(d);
+        const pad = n => String(n).padStart(2, '0');
+        return `${pad(dt.getHours())}:${pad(dt.getMinutes())} ${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}/${String(dt.getFullYear()).slice(-2)}`;
     }
 
     async function apiCall(method, url, body) {
@@ -279,6 +309,13 @@
         document.getElementById('loginBox').style.display = 'block';
     }
 
+    function switchTab(tab) {
+        activeTab = tab;
+        document.getElementById('tabCustomers').classList.toggle('active', tab === 'customers');
+        document.getElementById('tabTrials').classList.toggle('active', tab === 'trials');
+        renderList();
+    }
+
     function debouncedLoad() {
         clearTimeout(searchTimer);
         searchTimer = setTimeout(loadData, 260);
@@ -290,20 +327,22 @@
         document.getElementById('stTotal').textContent = data.stats.totalCustomers;
         document.getElementById('stActive').textContent = data.stats.activeCount;
         document.getElementById('stTrials').textContent = data.stats.totalTrials;
+        document.getElementById('tabCustomers').textContent = `Khách bản quyền (${data.customers.length})`;
+        document.getElementById('tabTrials').textContent = `Dùng thử (${data.trials.length})`;
         allCustomers = data.customers || [];
+        allTrials = data.trials || [];
         renderList();
     }
 
-    function fmtDate(d) {
-        if (!d) return 'Vĩnh viễn';
-        const dt = new Date(d);
-        return dt.toLocaleDateString('vi-VN');
+    function renderList() {
+        if (activeTab === 'trials') return renderTrials();
+        renderCustomers();
     }
 
-    function renderList() {
+    function renderCustomers() {
         const box = document.getElementById('listContainer');
         if (!allCustomers.length) {
-            box.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">Chưa có khách hàng nào. Bấm "+ Cấp quyền mới" để thêm!</div>';
+            box.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">Chưa có khách hàng bản quyền nào. Bấm "+ Cấp quyền mới" để thêm!</div>';
             return;
         }
 
@@ -324,13 +363,14 @@
 
             const devs = Array.isArray(c.devices) ? c.devices : [];
             const devHtml = devs.length
-                ? devs.map(d => `
+                ? devs.map((d, idx) => `
                     <div class="dev-item">
                         <div>
                             <b>${esc(d.machineName || 'PC')}</b>
-                            <small>Đồng bộ: ${fmtDate(d.lastSyncAt)} • ${esc((d.hwid || '').slice(0, 10))}...</small>
+                            <small>Mở <b>${d.launchCount || 1} lần</b> • Gần nhất: ${fmtDateTime(d.lastSyncAt)}</small>
+                            <small>HWID: ${esc((d.hwid || '').slice(0, 12))}...</small>
                         </div>
-                        <button class="btn btn-red btn-sm" onclick="removeDevice('${c._id}','${esc(d.hwid)}','${esc(d.machineName)}')">Gỡ máy</button>
+                        <button class="btn btn-red btn-sm" onclick="removeDevice('${c._id}', ${idx})">Gỡ máy</button>
                     </div>
                   `).join('')
                 : '<div style="font-size:12px;color:var(--muted);">Chưa kích hoạt trên máy nào.</div>';
@@ -347,7 +387,7 @@
                     <div class="c-meta">
                         ${c.phone ? `<span>SĐT: <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></span>` : ''}
                         <span>Hạn: <b>${fmtDate(c.expiresAt)}</b></span>
-                        <span>Mở CAD: <b>${c.launchCount || 0}</b></span>
+                        <span>Tổng mở CAD: <b>${c.launchCount || 0}</b></span>
                         ${c.note ? `<span>Ghi chú: ${esc(c.note)}</span>` : ''}
                     </div>
                     <div class="devices">
@@ -360,7 +400,48 @@
                         <button class="btn btn-sm ${c.isRevoked ? 'btn-green' : 'btn-red'}" onclick="toggleRevoke('${c._id}', ${!c.isRevoked})">
                             ${c.isRevoked ? 'Mở khóa' : 'Khóa'}
                         </button>
-                        <button class="btn btn-red btn-sm" style="margin-left:auto;" onclick="deleteCustomer('${c._id}','${esc(c.email)}')">Xóa</button>
+                        <button class="btn btn-red btn-sm" style="margin-left:auto;" onclick="deleteCustomer('${c._id}')">Xóa</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function renderTrials() {
+        const box = document.getElementById('listContainer');
+        if (!allTrials.length) {
+            box.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">Chưa có máy nào kích hoạt dùng thử.</div>';
+            return;
+        }
+
+        const now = Date.now();
+        box.innerHTML = allTrials.map(t => {
+            const expMs = new Date(t.expiresAt).getTime();
+            const isExpired = now > expMs;
+            const days = Math.max(0, Math.ceil((expMs - now) / 86400000));
+            const badgeHtml = isExpired
+                ? '<span class="badge b-dead">HẾT HẠN THỬ</span>'
+                : `<span class="badge ${days <= 2 ? 'b-warn' : 'b-ok'}">Còn ${days} ngày</span>`;
+
+            return `
+                <div class="card">
+                    <div class="card-head">
+                        <div>
+                            <div class="c-name">${esc(t.machineName || 'UNKNOWN_PC')}</div>
+                            <div class="c-email">${esc(t.email || '(Không có Gmail)')}</div>
+                        </div>
+                        ${badgeHtml}
+                    </div>
+                    <div class="c-meta">
+                        <span>Mở CAD: <b>${t.launchCount || 1} lần</b></span>
+                        <span>Bắt đầu: <b>${fmtDateTime(t.startedAt)}</b></span>
+                        <span>Gần nhất: <b>${fmtDateTime(t.lastSyncAt || t.startedAt)}</b></span>
+                        <span>Hết hạn: <b>${fmtDate(t.expiresAt)}</b></span>
+                        <span>HWID: ${esc((t.hwid || '').slice(0, 12))}...</span>
+                    </div>
+                    <div class="actions">
+                        <button class="btn btn-green btn-sm" onclick="openUpgradeTrial('${t._id}')">Nâng cấp trả tiền</button>
+                        <button class="btn btn-red btn-sm" style="margin-left:auto;" onclick="deleteTrial('${t._id}')">Xóa / Reset thử</button>
                     </div>
                 </div>
             `;
@@ -382,7 +463,9 @@
 
     function openModal() {
         document.getElementById('modalTitle').textContent = 'Cấp quyền khách hàng mới';
+        document.getElementById('btnModalSave').textContent = 'LƯU BẢN QUYỀN';
         document.getElementById('fId').value = '';
+        document.getElementById('fUpgradeTrialId').value = '';
         document.getElementById('fEmail').value = '';
         document.getElementById('fName').value = '';
         document.getElementById('fPhone').value = '';
@@ -392,11 +475,29 @@
         document.getElementById('modalOverlay').classList.add('open');
     }
 
+    function openUpgradeTrial(trialId) {
+        const t = allTrials.find(x => x._id === trialId);
+        if (!t) return;
+        document.getElementById('modalTitle').textContent = 'Nâng cấp lên bản quyền chính thức';
+        document.getElementById('btnModalSave').textContent = 'CHỐT NÂNG CẤP';
+        document.getElementById('fId').value = '';
+        document.getElementById('fUpgradeTrialId').value = t._id;
+        document.getElementById('fEmail').value = t.email || '';
+        document.getElementById('fName').value = '';
+        document.getElementById('fPhone').value = '';
+        document.getElementById('fNote').value = `Nâng cấp từ dùng thử (${t.machineName || 'PC'})`;
+        document.getElementById('fMaxDevices').value = '2';
+        pickChip(document.querySelector('.chip[data-val="365"]'));
+        document.getElementById('modalOverlay').classList.add('open');
+    }
+
     function editCustomer(id) {
         const c = allCustomers.find(x => x._id === id);
         if (!c) return;
         document.getElementById('modalTitle').textContent = 'Cập nhật thông tin khách hàng';
+        document.getElementById('btnModalSave').textContent = 'LƯU CẬP NHẬT';
         document.getElementById('fId').value = c._id;
+        document.getElementById('fUpgradeTrialId').value = '';
         document.getElementById('fEmail').value = c.email || '';
         document.getElementById('fName').value = c.name || '';
         document.getElementById('fPhone').value = c.phone || '';
@@ -419,9 +520,11 @@
 
     async function saveCustomer() {
         try {
+            const upgradeTrialId = document.getElementById('fUpgradeTrialId').value;
             const payload = {
-                action: 'save_customer',
+                action: upgradeTrialId ? 'upgrade_trial' : 'save_customer',
                 id: document.getElementById('fId').value,
+                trialId: upgradeTrialId,
                 email: document.getElementById('fEmail').value,
                 name: document.getElementById('fName').value,
                 phone: document.getElementById('fPhone').value,
@@ -434,6 +537,7 @@
             const r = await apiCall('POST', '/api/admin', payload);
             closeModal();
             showToast(r.message);
+            if (upgradeTrialId) switchTab('customers');
             await loadData();
         } catch (e) { showToast(e.message); }
     }
@@ -447,10 +551,13 @@
         } catch (e) { showToast(e.message); }
     }
 
-    async function removeDevice(id, hwid, name) {
-        if (!confirm(`Gỡ máy "${name}" khỏi danh sách? Khách sẽ có thêm 1 slot để kích hoạt máy mới.`)) return;
+    async function removeDevice(id, devIdx) {
+        const c = allCustomers.find(x => x._id === id);
+        if (!c || !c.devices || !c.devices[devIdx]) return;
+        const dev = c.devices[devIdx];
+        if (!confirm(`Gỡ máy "${dev.machineName || 'PC'}" khỏi tài khoản ${c.email}?`)) return;
         try {
-            const r = await apiCall('POST', '/api/admin', { action: 'remove_device', id, hwid });
+            const r = await apiCall('POST', '/api/admin', { action: 'remove_device', id, hwid: dev.hwid });
             showToast(r.message);
             await loadData();
         } catch (e) { showToast(e.message); }
@@ -464,8 +571,10 @@
         } catch (e) { showToast(e.message); }
     }
 
-    async function deleteCustomer(id, email) {
-        if (!confirm(`Xóa vĩnh viễn khách hàng ${email}?`)) return;
+    async function deleteCustomer(id) {
+        const c = allCustomers.find(x => x._id === id);
+        if (!c) return;
+        if (!confirm(`Xóa vĩnh viễn khách hàng ${c.email}?`)) return;
         try {
             const r = await apiCall('POST', '/api/admin', { action: 'delete_customer', id });
             showToast(r.message);
@@ -473,7 +582,17 @@
         } catch (e) { showToast(e.message); }
     }
 
-    // Tự kiểm tra phiên đăng nhập khi mở trang
+    async function deleteTrial(id) {
+        const t = allTrials.find(x => x._id === id);
+        if (!t) return;
+        if (!confirm(`Xóa lịch sử dùng thử của máy "${t.machineName}" (${t.email}) để có thể thử lại từ đầu?`)) return;
+        try {
+            const r = await apiCall('POST', '/api/admin', { action: 'delete_trial', id });
+            showToast(r.message);
+            await loadData();
+        } catch (e) { showToast(e.message); }
+    }
+
     (async () => {
         if (getPass()) {
             try {
