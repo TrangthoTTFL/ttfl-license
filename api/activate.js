@@ -16,6 +16,18 @@ const OTP_COOLDOWN_MS = 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
 const TRIAL_OTP_DAILY_LIMIT = 3;
 
+async function getDynamicTrialDays(db) {
+    try {
+        const cfg = await db.collection('settings').findOne({ _id: 'config' });
+        if (cfg && typeof cfg.trialDays === 'number' && Number.isFinite(cfg.trialDays)) {
+            return Math.max(0, Math.floor(cfg.trialDays));
+        }
+    } catch (e) {
+        console.error('[TTFL Settings Fallback]', e);
+    }
+    return Math.max(0, Number(TRIAL_DAYS) || 7);
+}
+
 module.exports = async (req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
@@ -43,10 +55,10 @@ module.exports = async (req, res) => {
         const nowDate = new Date(now);
 
         // ============================================================
-        // 1. DÙNG THỬ 7 NGÀY BẰNG @GMAIL.COM + OTP (KHÓA KÉP HWID & GMAIL)
+        // 1. DÙNG THỬ BẰNG @GMAIL.COM + OTP (KHÓA KÉP HWID & GMAIL)
         // ============================================================
         if (mode === 'trial') {
-            // Kiểm tra HWID trước để chặn máy đã hết hạn trial mà không tốn lượt gửi mail
+            // Kiểm tra HWID trước để khôi phục máy còn hạn hoặc chặn máy đã hết hạn
             const existingTrialByHwid = await usedTrials.findOne({ hwid });
             if (existingTrialByHwid) {
                 const trialExpMs = new Date(existingTrialByHwid.expiresAt).getTime();
@@ -55,7 +67,8 @@ module.exports = async (req, res) => {
                     await usedTrials.updateOne(
                         { _id: existingTrialByHwid._id },
                         {
-                            $set: { lastSyncAt: nowDate, machineName },$inc: { launchCount: 1 }
+                            $set: { lastSyncAt: nowDate, machineName },
+                            $inc: { launchCount: 1 }
                         }
                     );
                     const ticket = signTicket({
@@ -77,7 +90,18 @@ module.exports = async (req, res) => {
                     success: false,
                     status: 'TRIAL_EXPIRED',
                     zalo: ZALO_PHONE,
-                    message: `Máy tính này đã hết hạn dùng thử ${TRIAL_DAYS} ngày.\nNếu thấy phần mềm hữu ích, vui lòng liên hệ Zalo ${ZALO_PHONE} để mua bản quyền chính thức!`
+                    message: `Máy tính này đã hết hạn dùng thử.\nNếu thấy phần mềm hữu ích, vui lòng liên hệ Zalo ${ZALO_PHONE} để mua bản quyền chính thức!`
+                });
+            }
+
+            // Đọc số ngày dùng thử hiện hành từ App Admin (MongoDB settings)
+            const currentTrialDays = await getDynamicTrialDays(db);
+            if (currentTrialDays <= 0) {
+                return res.status(403).json({
+                    success: false,
+                    status: 'TRIAL_DISABLED',
+                    zalo: ZALO_PHONE,
+                    message: `Chương trình dùng thử hiện đang tạm dừng.\nVui lòng liên hệ Zalo ${ZALO_PHONE} để được hỗ trợ kích hoạt!`
                 });
             }
 
@@ -164,7 +188,7 @@ module.exports = async (req, res) => {
                 });
             }
 
-            // Bước 2 của Dùng thử: Kiểm tra OTP 6 số & kích hoạt 7 ngày
+            // Bước 2 của Dùng thử: Kiểm tra OTP 6 số & kích hoạt theo số ngày cấu hình trên Admin
             const pending = await trialOtps.findOne({ hwid });
             if (!pending || pending.canonicalEmail !== canonicalEmail) {
                 return res.status(400).json({
@@ -176,7 +200,7 @@ module.exports = async (req, res) => {
             if (now > pending.expiresAt) {
                 return res.status(400).json({
                     success: false,
-                    message: 'Mã OTP đã hết hạn (quá 5 phút). Vui lòng bấm "Gửi lại mã"!'
+                    message: 'Mã OTP đã hết hạn (quá 5 phút). Vui lòng bấm "Gửi lại OTP"!'
                 });
             }
 
@@ -186,7 +210,7 @@ module.exports = async (req, res) => {
                     await trialOtps.updateOne({ hwid }, { $set: { expiresAt: 0 } });
                     return res.status(400).json({
                         success: false,
-                        message: 'Nhập sai OTP quá 5 lần. Mã đã bị hủy, vui lòng bấm "Gửi lại mã"!'
+                        message: 'Nhập sai OTP quá 5 lần. Mã đã bị hủy, vui lòng bấm "Gửi lại OTP"!'
                     });
                 }
                 await trialOtps.updateOne({ hwid }, { $set: { attempts: nextAttempts } });
@@ -196,7 +220,7 @@ module.exports = async (req, res) => {
                 });
             }
 
-            const expiresAt = new Date(now + TRIAL_DAYS * DAY_MS);
+            const expiresAt = new Date(now + currentTrialDays * DAY_MS);
             await usedTrials.insertOne({
                 hwid,
                 email,
@@ -219,8 +243,8 @@ module.exports = async (req, res) => {
             return res.status(200).json({
                 success: true,
                 status: 'TRIAL_ACTIVE',
-                trialDays: TRIAL_DAYS,
-                message: `Kích hoạt dùng thử ${TRIAL_DAYS} ngày thành công!\nNếu thấy hữu ích, vui lòng liên hệ Zalo ${ZALO_PHONE} để mua bản quyền.`,
+                trialDays: currentTrialDays,
+                message: `Kích hoạt dùng thử ${currentTrialDays} ngày thành công!\nNếu thấy hữu ích, vui lòng liên hệ Zalo ${ZALO_PHONE} để mua bản quyền.`,
                 ...ticket
             });
         }
@@ -229,7 +253,6 @@ module.exports = async (req, res) => {
         // 2. GIA HẠN NGẦM VÉ OFFLINE 10 NGÀY + CỘNG SỐ LẦN MỞ TỪNG MÁY
         // ============================================================
         if (mode === 'renew') {
-            // Ưu tiên kiểm tra danh sách khách chính thức trước (để khách vừa nâng cấp từ Trial tự lên Pro ngay!)
             if (email && email !== 'trial') {
                 const customer = await customers.findOne({ email });
                 if (customer) {
@@ -270,7 +293,8 @@ module.exports = async (req, res) => {
                     await customers.updateOne(
                         { _id: customer._id },
                         {
-                            $set: { devices, updatedAt: nowDate },$inc: { launchCount: 1 }
+                            $set: { devices, updatedAt: nowDate },
+                            $inc: { launchCount: 1 }
                         }
                     );
 
@@ -300,7 +324,7 @@ module.exports = async (req, res) => {
                     success: false,
                     revoked: true,
                     status: 'TRIAL_EXPIRED',
-                    message: `Hết hạn dùng thử ${TRIAL_DAYS} ngày. Liên hệ Zalo ${ZALO_PHONE} để mua bản quyền!`
+                    message: `Đã hết hạn dùng thử. Liên hệ Zalo ${ZALO_PHONE} để mua bản quyền!`
                 });
             }
 
@@ -310,7 +334,8 @@ module.exports = async (req, res) => {
                     $set: {
                         lastSyncAt: nowDate,
                         ...(machineName !== 'UNKNOWN_PC' ? { machineName } : {})
-                    },$inc: { launchCount: 1 }
+                    },
+                    $inc: { launchCount: 1 }
                 }
             );
 
@@ -332,11 +357,15 @@ module.exports = async (req, res) => {
 
         const customer = await customers.findOne({ email });
         if (!customer) {
+            const currentTrialDays = await getDynamicTrialDays(db);
+            const trialHint = currentTrialDays > 0
+                ? 'Hãy bấm nút "Dùng thử" hoặc liên hệ'
+                : 'Vui lòng liên hệ';
             return res.status(404).json({
                 success: false,
                 status: 'NOT_REGISTERED',
                 zalo: ZALO_PHONE,
-                message: `Gmail "${email}" chưa được đăng ký bản quyền.\nHãy bấm "Dùng thử ${TRIAL_DAYS} ngày" hoặc liên hệ Zalo ${ZALO_PHONE} để kích hoạt!`
+                message: `Gmail "${email}" chưa được đăng ký bản quyền.\n${trialHint} Zalo ${ZALO_PHONE} để kích hoạt!`
             });
         }
 
@@ -371,7 +400,8 @@ module.exports = async (req, res) => {
             await customers.updateOne(
                 { _id: customer._id },
                 {
-                    $set: { devices, updatedAt: nowDate },$inc: { launchCount: 1 }
+                    $set: { devices, updatedAt: nowDate },
+                    $inc: { launchCount: 1 }
                 }
             );
 
@@ -445,7 +475,7 @@ module.exports = async (req, res) => {
             await customers.updateOne({ _id: customer._id }, { $set: { pendingOtp: null } });
             return res.status(400).json({
                 success: false,
-                message: 'Mã OTP đã hết hạn (quá 5 phút). Hãy bấm "Gửi lại mã"!'
+                message: 'Mã OTP đã hết hạn (quá 5 phút). Hãy bấm "Gửi lại OTP"!'
             });
         }
 
@@ -455,7 +485,7 @@ module.exports = async (req, res) => {
                 await customers.updateOne({ _id: customer._id }, { $set: { pendingOtp: null } });
                 return res.status(400).json({
                     success: false,
-                    message: 'Nhập sai OTP quá 5 lần. Mã đã bị hủy, vui lòng bấm "Gửi lại mã"!'
+                    message: 'Nhập sai OTP quá 5 lần. Mã đã bị hủy, vui lòng bấm "Gửi lại OTP"!'
                 });
             }
 
@@ -480,11 +510,12 @@ module.exports = async (req, res) => {
         const writeRes = await customers.updateOne(
             {
                 _id: customer._id,
-                $expr: { $lt: [{$size: { $ifNull: ['$devices', []] } }, maxDevices] }
+                $expr: { $lt: [{ $size: { $ifNull: ['$devices', []] } }, maxDevices] }
             },
             {
                 $push: { devices: newDevice },
-                $set: { pendingOtp: null, updatedAt: nowDate },$inc: { launchCount: 1 }
+                $set: { pendingOtp: null, updatedAt: nowDate },
+                $inc: { launchCount: 1 }
             }
         );
 
