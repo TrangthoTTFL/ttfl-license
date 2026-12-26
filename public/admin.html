@@ -17,6 +17,7 @@
             --green: #22c55e;
             --amber: #f59e0b;
             --red: #ef4444;
+            --purple: #a855f7;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -24,9 +25,9 @@
             background: var(--bg);
             color: var(--text);
             min-height: 100vh;
-            padding-bottom: 90px;
+            padding-bottom: 92px;
         }
-        .wrap { max-width: 760px; margin: 0 auto; padding: 16px; }
+        .wrap { max-width: 900px; margin: 0 auto; padding: 16px; }
         .hidden { display: none !important; }
 
         /* Login */
@@ -41,10 +42,10 @@
         label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
         input, select, textarea {
             width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
-            border-radius: 10px; padding: 11px 12px; font-size: 14px; outline: none; font-family: inherit;
+            border-radius: 10px; padding: 10px 12px; font-size: 14px; outline: none; font-family: inherit;
         }
         input:focus, select:focus, textarea:focus { border-color: var(--cyan); }
-        textarea { resize: vertical; min-height: 68px; }
+        textarea { resize: vertical; min-height: 64px; }
 
         .btn {
             display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -57,53 +58,76 @@
         .btn-primary { background: var(--cyan); color: #051624; border-color: var(--cyan); font-weight: 700; }
         .btn-green { background: #16a34a; color: #fff; border-color: #16a34a; }
         .btn-amber { background: #b45309; color: #fff; border-color: #b45309; }
+        .btn-purple { background: rgba(168,85,247,.2); color: #d8b4fe; border-color: rgba(168,85,247,.5); }
         .btn-red { background: rgba(239,68,68,.15); color: #fca5a5; border-color: rgba(239,68,68,.4); }
+        .btn-red-solid { background: #dc2626; color: #fff; border-color: #dc2626; }
         .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+        .btn-xs { padding: 4px 8px; font-size: 11px; border-radius: 7px; }
         .btn-full { width: 100%; padding: 12px; font-size: 14px; }
 
         /* Top bar */
         .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
         .brand { color: var(--cyan); font-size: 20px; font-weight: 800; letter-spacing: .3px; }
         .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
-        .top-actions { display: flex; gap: 8px; }
+        .top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
         /* Stats */
-        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+        .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 12px; }
+        @media (max-width: 700px) { .stats { grid-template-columns: repeat(3, 1fr); } }
         .stat {
             background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-            padding: 12px 10px; text-align: center;
+            padding: 10px 6px; text-align: center; cursor: pointer;
         }
-        .stat-num { font-size: 22px; font-weight: 800; line-height: 1.2; }
-        .stat-lbl { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+        .stat:hover { border-color: #36507d; }
+        .stat-num { font-size: 20px; font-weight: 800; line-height: 1.2; }
+        .stat-lbl { font-size: 11px; color: var(--muted); margin-top: 3px; }
         .c-cyan { color: var(--cyan); }
         .c-green { color: var(--green); }
         .c-amber { color: var(--amber); }
+        .c-red { color: var(--red); }
+        .c-purple { color: #c084fc; }
 
-        /* Trial Settings Bar */
+        /* Settings Bar */
         .settings-bar {
             background: var(--card); border: 1px solid var(--border); border-radius: 12px;
             padding: 10px 12px; margin-bottom: 12px; display: flex; align-items: center;
             justify-content: space-between; gap: 10px; flex-wrap: wrap;
         }
-        .settings-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .settings-label { font-size: 13px; font-weight: 600; color: var(--text); }
-        .settings-hint { font-size: 11.5px; color: var(--muted); }
-        .trial-input { width: 72px; padding: 7px 8px; text-align: center; font-weight: 700; color: var(--cyan); }
+        .settings-group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .setting-item { display: flex; align-items: center; gap: 6px; }
+        .settings-label { font-size: 12.5px; font-weight: 600; color: var(--text); white-space: nowrap; }
+        .mini-input { width: 60px; padding: 6px 6px; text-align: center; font-weight: 700; color: var(--cyan); font-size: 13px; }
 
         /* Tabs */
         .tabs {
-            display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
             background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-            padding: 5px; margin-bottom: 12px;
+            padding: 5px; margin-bottom: 10px;
         }
         .tab {
             border: 1px solid transparent; background: transparent; color: var(--muted);
-            padding: 9px 10px; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer;
+            padding: 9px 4px; border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer;
         }
         .tab.active { background: #102542; color: var(--cyan); border-color: #1d4e89; }
+        .tab.tab-alert { color: #fca5a5; }
+        .tab.tab-alert.active { background: rgba(239,68,68,.18); color: #fecaca; border-color: rgba(239,68,68,.5); }
+
+        /* Filter pills */
+        .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+        .pill {
+            border: 1px solid var(--border); background: var(--card); color: var(--muted);
+            padding: 5px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+        }
+        .pill.active { background: #102542; color: var(--cyan); border-color: #1d4e89; }
 
         /* Search */
         .search-wrap { margin-bottom: 12px; }
+
+        /* Info Banner */
+        .info-banner {
+            background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.35); color: #fecaca;
+            border-radius: 12px; padding: 10px 12px; font-size: 12px; line-height: 1.5; margin-bottom: 10px;
+        }
 
         /* Cards */
         .empty {
@@ -114,25 +138,52 @@
             background: var(--card); border: 1px solid var(--border); border-radius: 14px;
             padding: 14px; margin-bottom: 10px;
         }
+        .card.card-danger { border-color: rgba(239,68,68,.55); }
         .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
         .card-email { font-size: 15px; font-weight: 700; color: #fff; word-break: break-all; }
-        .card-meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
-        .badge {
-            font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 99px; white-space: nowrap;
-        }
+        .card-meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 1.55; }
+        .badges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+        .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 99px; white-space: nowrap; }
         .b-ok { background: rgba(34,197,94,.16); color: #4ade80; }
         .b-life { background: rgba(0,212,255,.16); color: #38bdf8; }
         .b-exp { background: rgba(245,158,11,.18); color: #fbbf24; }
         .b-lock { background: rgba(239,68,68,.18); color: #f87171; }
+        .b-l1 { background: rgba(245,158,11,.22); color: #fcd34d; border: 1px solid rgba(245,158,11,.4); }
+        .b-l2 { background: rgba(239,68,68,.25); color: #fecaca; border: 1px solid rgba(239,68,68,.55); }
+        .b-live { background: #dc2626; color: #fff; }
+        .b-diffip { background: rgba(168,85,247,.25); color: #e9d5ff; border: 1px solid rgba(168,85,247,.55); }
+
+        .dot-online {
+            display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+            background: var(--green); margin-right: 5px; box-shadow: 0 0 6px var(--green);
+        }
+        .dot-offline {
+            display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+            background: #475569; margin-right: 5px;
+        }
+
+        .cmd-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+        .cmd-tag {
+            font-size: 11px; background: #0f1d35; border: 1px solid #23385d;
+            color: #93c5fd; padding: 2px 7px; border-radius: 6px;
+        }
 
         .dev-list { margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
         .dev-item {
             background: var(--bg); border: 1px solid var(--border); border-radius: 9px;
-            padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+            padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
         }
         .dev-info { font-size: 12px; line-height: 1.45; }
         .dev-name { font-weight: 700; color: #e2e8f0; }
         .dev-sub { color: var(--muted); font-size: 11px; }
+        .dev-btns { display: flex; gap: 5px; }
+
+        .log-box {
+            margin-top: 8px; background: var(--bg); border: 1px solid var(--border);
+            border-radius: 9px; padding: 8px 10px; font-size: 11.5px; color: var(--muted);
+        }
+        .log-row { padding: 4px 0; border-bottom: 1px dashed #1e293b; }
+        .log-row:last-child { border-bottom: none; }
 
         .card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
 
@@ -150,13 +201,19 @@
             display: flex; align-items: center; justify-content: center; padding: 14px;
         }
         .modal {
-            width: 100%; max-width: 440px; max-height: 92vh; overflow-y: auto;
+            width: 100%; max-width: 470px; max-height: 92vh; overflow-y: auto;
             background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 18px;
         }
         .modal-title { font-size: 16px; font-weight: 800; color: var(--cyan); margin-bottom: 14px; }
         .fg { margin-bottom: 11px; }
         .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .modal-actions { display: flex; gap: 8px; margin-top: 14px; }
+
+        .chk-row {
+            display: flex; align-items: center; gap: 8px; background: var(--bg);
+            border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: pointer;
+        }
+        .chk-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--red); flex-shrink: 0; }
 
         /* Toast */
         .toast {
@@ -172,7 +229,7 @@
     <!-- MÀN HÌNH ĐĂNG NHẬP -->
     <div id="loginView" class="login-wrap">
         <div class="login-box">
-            <div class="login-title">TTFL ADMIN MINI</div>
+            <div class="login-title">TTFL ADMIN PRO</div>
             <div class="login-sub">Quản lý bản quyền AutoCAD PCCC</div>
             <div class="fg">
                 <label for="pwdInput">Mật khẩu quản trị (ADMIN_PASSWORD)</label>
@@ -186,55 +243,81 @@
     <div id="appView" class="wrap hidden">
         <div class="topbar">
             <div>
-                <div class="brand">TTFL ADMIN</div>
-                <div class="sub">2 máy / Gmail • Offline 10 ngày • Zalo 0337243393</div>
+                <div class="brand">TTFL ADMIN PRO</div>
+                <div id="subHeader" class="sub">Offline 10 ngày • Song song 30 phút • Zalo 0337243393</div>
             </div>
             <div class="top-actions">
+                <button class="btn btn-sm" onclick="loadData(true)">Làm mới</button>
                 <button id="btnExport" class="btn btn-green btn-sm" onclick="exportExcel()">Xuất Excel</button>
                 <button class="btn btn-sm" onclick="doLogout()">Đăng xuất</button>
             </div>
         </div>
 
         <div class="stats">
-            <div class="stat">
+            <div class="stat" onclick="switchTab('customers','all')">
                 <div id="stTotal" class="stat-num c-cyan">0</div>
-                <div class="stat-lbl">Khách trả tiền</div>
+                <div class="stat-lbl">Bản quyền</div>
             </div>
-            <div class="stat">
+            <div class="stat" onclick="switchTab('customers','active')">
                 <div id="stActive" class="stat-num c-green">0</div>
-                <div class="stat-lbl">Đang hoạt động</div>
+                <div class="stat-lbl">Hoạt động</div>
             </div>
-            <div class="stat">
+            <div class="stat" onclick="switchTab('customers','soon')">
+                <div id="stSoon" class="stat-num c-amber">0</div>
+                <div class="stat-lbl">Hết hạn ≤7n</div>
+            </div>
+            <div class="stat" onclick="switchTab('trials','all')">
                 <div id="stTrials" class="stat-num c-amber">0</div>
-                <div class="stat-lbl">Máy dùng thử</div>
+                <div class="stat-lbl">Dùng thử</div>
+            </div>
+            <div class="stat" onclick="switchTab('violations','all')">
+                <div id="stViolations" class="stat-num c-red">0</div>
+                <div class="stat-lbl">Vi phạm</div>
+            </div>
+            <div class="stat" onclick="switchTab('banned','all')">
+                <div id="stBanned" class="stat-num c-purple">0</div>
+                <div class="stat-lbl">Cấm HWID</div>
             </div>
         </div>
 
-        <!-- CÀI ĐẶT NGÀY DÙNG THỬ ĐỘNG -->
+        <!-- CÀI ĐẶT HỆ THỐNG ĐỘNG -->
         <div class="settings-bar">
-            <div class="settings-left">
-                <span class="settings-label">Dùng thử mặc định:</span>
-                <input id="trialDaysInput" class="trial-input" type="number" min="0" max="365" value="7" />
-                <span class="settings-label">ngày</span>
-                <button id="btnSaveTrialDays" class="btn btn-primary btn-sm" onclick="saveTrialDays()">Lưu</button>
+            <div class="settings-group">
+                <div class="setting-item">
+                    <span class="settings-label">Thử (n):</span>
+                    <input id="trialDaysInput" class="mini-input" type="number" min="0" max="365" value="7" title="0 = tạm tắt dùng thử" />
+                </div>
+                <div class="setting-item">
+                    <span class="settings-label">Offline (n):</span>
+                    <input id="offlineDaysInput" class="mini-input" type="number" min="1" max="60" value="10" />
+                </div>
+                <div class="setting-item">
+                    <span class="settings-label">Song song (p):</span>
+                    <input id="windowMinInput" class="mini-input" type="number" min="5" max="120" value="30" />
+                </div>
+                <span id="tgStatus" class="badge b-exp" style="font-size:10.5px;">Telegram: Chưa bật</span>
             </div>
-            <span class="settings-hint">Nhập 0 để tạm tắt dùng thử</span>
+            <button id="btnSaveSettings" class="btn btn-primary btn-sm" onclick="saveSettings()">Lưu cấu hình</button>
         </div>
 
         <div class="tabs">
-            <button id="tabCustomers" class="tab active" onclick="switchTab('customers')">Khách bản quyền (0)</button>
+            <button id="tabCustomers" class="tab active" onclick="switchTab('customers')">Bản quyền (0)</button>
             <button id="tabTrials" class="tab" onclick="switchTab('trials')">Dùng thử (0)</button>
+            <button id="tabViolations" class="tab tab-alert" onclick="switchTab('violations')">Vi phạm (0)</button>
+            <button id="tabBanned" class="tab" onclick="switchTab('banned')">Cấm HWID (0)</button>
         </div>
 
+        <div id="filterBar" class="filters"></div>
+
         <div class="search-wrap">
-            <input id="searchInput" type="search" placeholder="Tìm theo Gmail, Tên, SĐT, Tên máy..." oninput="onSearchInput()" />
+            <input id="searchInput" type="search" placeholder="Tìm Gmail, Tên, SĐT, Ghi chú, Tên máy, HWID, IP, Thành phố..." oninput="onSearchInput()" />
         </div>
 
         <div id="listContainer"></div>
-        <button class="fab" onclick="openAddModal()">+ Cấp quyền mới</button>
+        <button id="fabBtn" class="fab" onclick="onFabClick()">+ Cấp quyền mới</button>
     </div>
 
-    <!-- MODAL THÊM / SỬA / NÂNG CẤP -->
+    <!-- MODAL THÊM / SỬA / NÂNG CẤP KHÁCH HÀNG -->
     <div id="modalBg" class="modal-bg hidden" onclick="if(event.target===this) closeModal()">
         <div class="modal">
             <div id="modalTitle" class="modal-title">Cấp bản quyền mới</div>
@@ -267,13 +350,25 @@
                     </select>
                 </div>
                 <div class="fg">
-                    <label>Số máy tối đa</label>
-                    <input id="mMaxDevices" type="number" min="1" max="5" value="2" />
+                    <label>Số máy tối đa (1–20)</label>
+                    <input id="mMaxDevices" type="number" min="1" max="20" value="2" />
                 </div>
             </div>
-            <div id="mDateWrap" class="fg hidden">
-                <label>Ngày hết hạn (cuối ngày giờ VN)</label>
-                <input id="mDate" type="date" />
+            <div class="row-2">
+                <div id="mDateWrap" class="fg hidden">
+                    <label>Ngày hết hạn (giờ VN)</label>
+                    <input id="mDate" type="date" />
+                </div>
+                <div class="fg">
+                    <label>Offline riêng (trống = mặc định)</label>
+                    <input id="mCustomOffline" type="number" min="1" max="60" placeholder="VD: 15 (đi công trường)" />
+                </div>
+            </div>
+            <div class="fg">
+                <label class="chk-row">
+                    <input id="mBlockConcurrent" type="checkbox" />
+                    <span style="font-size:12.5px; color:var(--text);">Bật <b>Mức 2</b>: Chặn máy mở sau trong khung song song & tự ép Offline tối đa <b>1 ngày</b>.</span>
+                </label>
             </div>
             <div class="fg">
                 <label>Ghi chú (giá bán, nguồn khách...)</label>
@@ -286,15 +381,126 @@
         </div>
     </div>
 
+    <!-- MODAL SỬA MÁY DÙNG THỬ -->
+    <div id="trialModalBg" class="modal-bg hidden" onclick="if(event.target===this) closeTrialModal()">
+        <div class="modal">
+            <div class="modal-title">Chỉnh sửa máy dùng thử</div>
+            <input type="hidden" id="tmId" />
+            <div id="tmHeader" class="card-meta" style="margin-bottom:12px;"></div>
+
+            <div class="fg">
+                <label>Ngày hết hạn dùng thử (cuối ngày giờ VN)</label>
+                <input id="tmDate" type="date" />
+            </div>
+            <div class="fg">
+                <label class="chk-row">
+                    <input id="tmRevoked" type="checkbox" />
+                    <span style="font-size:12.5px; color:var(--text);">Khóa phiên dùng thử này ngay lập tức</span>
+                </label>
+            </div>
+            <div class="fg">
+                <label>Ghi chú khách hàng (Tên, Zalo, nhu cầu...)</label>
+                <textarea id="tmNote" placeholder="VD: Anh Hùng Zalo 09xx, đang test hút khói..."></textarea>
+            </div>
+            <div class="modal-actions">
+                <button class="btn" style="flex:1" onclick="closeTrialModal()">Hủy</button>
+                <button id="btnSaveTrialModal" class="btn btn-primary" style="flex:1.4" onclick="submitTrialModal()">Lưu thay đổi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PHẠT VI PHẠM (NẤC 3) -->
+    <div id="penaltyModalBg" class="modal-bg hidden" onclick="if(event.target===this) closePenaltyModal()">
+        <div class="modal" style="border-color: rgba(245,158,11,.55);">
+            <div class="modal-title" style="color: var(--amber);">Áp dụng phạt vi phạm (Nấc 3)</div>
+            <input type="hidden" id="pmId" />
+            <div id="pmHeader" class="card-meta" style="margin-bottom:12px;"></div>
+
+            <div class="fg">
+                <label>Trừ số ngày bản quyền (nhập 0 nếu không trừ)</label>
+                <input id="pmDeductDays" type="number" min="0" max="3650" value="30" />
+            </div>
+            <div class="fg">
+                <label class="chk-row">
+                    <input id="pmLevel2" type="checkbox" checked />
+                    <span style="font-size:12.5px; color:var(--text);">Bật <b>Mức 2</b> (Chặn song song + tự ép Offline còn <b>1 ngày</b>)</span>
+                </label>
+            </div>
+            <div class="fg">
+                <label class="chk-row">
+                    <input id="pmLimitOne" type="checkbox" />
+                    <span style="font-size:12.5px; color:var(--text);">Hạ giới hạn thiết bị xuống còn <b>1 máy</b></span>
+                </label>
+            </div>
+            <div class="fg">
+                <label>Lý do lưu vào ghi chú</label>
+                <input id="pmReason" type="text" value="Chia sẻ tài khoản chạy song song khác IP" />
+            </div>
+            <div class="modal-actions">
+                <button class="btn" style="flex:1" onclick="closePenaltyModal()">Hủy</button>
+                <button id="btnConfirmPenalty" class="btn btn-amber" style="flex:1.4" onclick="submitPenalty()">Xác nhận phạt</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CẤM HWID (NẤC 4 — BLACKLIST) -->
+    <div id="banModalBg" class="modal-bg hidden" onclick="if(event.target===this) closeBanModal()">
+        <div class="modal" style="border-color: rgba(168,85,247,.55);">
+            <div class="modal-title" style="color: #c084fc;">Cấm phần cứng vĩnh viễn (Blacklist HWID)</div>
+            <div class="fg">
+                <label>Mã phần cứng (HWID) *</label>
+                <input id="bmHwid" type="text" placeholder="Nhập chính xác HWID..." />
+            </div>
+            <div class="row-2">
+                <div class="fg">
+                    <label>Gmail liên quan</label>
+                    <input id="bmEmail" type="text" placeholder="user@gmail.com" />
+                </div>
+                <div class="fg">
+                    <label>Tên máy</label>
+                    <input id="bmMachine" type="text" placeholder="DESKTOP-..." />
+                </div>
+            </div>
+            <div class="fg">
+                <label>Lý do cấm</label>
+                <input id="bmReason" type="text" value="Vi phạm nghiêm trọng / lạm dụng bản quyền" />
+            </div>
+            <div class="modal-actions">
+                <button class="btn" style="flex:1" onclick="closeBanModal()">Hủy</button>
+                <button id="btnConfirmBan" class="btn btn-red-solid" style="flex:1.4" onclick="submitBanHwid()">Cấm HWID này</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL XÁC NHẬN XÓA KHÁCH HÀNG (NHẬP MẬT KHẨU LẦN 2) -->
+    <div id="deleteModalBg" class="modal-bg hidden" onclick="if(event.target===this) closeDeleteModal()">
+        <div class="modal" style="border-color: rgba(239,68,68,.55);">
+            <div class="modal-title" style="color: var(--red);">Xác nhận xóa vĩnh viễn khách hàng</div>
+            <input type="hidden" id="dmId" />
+            <div id="dmInfo" class="info-banner" style="margin-bottom: 12px;"></div>
+            <div class="fg">
+                <label for="dmPassword">Nhập lại mật khẩu quản trị (ADMIN_PASSWORD) *</label>
+                <input id="dmPassword" type="password" placeholder="Nhập mật khẩu lần 2..." autocomplete="off" />
+            </div>
+            <div class="modal-actions">
+                <button class="btn" style="flex:1" onclick="closeDeleteModal()">Hủy</button>
+                <button id="btnConfirmDelete" class="btn btn-red-solid" style="flex:1.4" onclick="submitDeleteCustomer()">Xác nhận xóa</button>
+            </div>
+        </div>
+    </div>
+
     <div id="toast" class="toast hidden"></div>
 
 <script>
     const STATE = {
         pwd: sessionStorage.getItem('ttfl_admin_pwd') || '',
         tab: 'customers',
+        filter: 'all',
         customers: [],
         trials: [],
-        trialDays: 7,
+        violations: [],
+        bannedHwids: [],
+        settings: { trialDays: 7, offlineDays: 10, concurrentWindowMinutes: 30, telegramConfigured: false },
         searchTimer: null
     };
 
@@ -305,13 +511,17 @@
         el.textContent = msg;
         el.classList.remove('hidden');
         clearTimeout(el._t);
-        el._t = setTimeout(() => el.classList.add('hidden'), 3200);
+        el._t = setTimeout(() => el.classList.add('hidden'), 3500);
     }
 
     function escHtml(s) {
         return String(s == null ? '' : s)
             .replace(/&/g, '&amp;').replace(/</g, '&lt;')
             .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function escJs(s) {
+        return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     }
 
     function fmtVnDate(iso, withTime = false) {
@@ -336,6 +546,26 @@
         const dd = String(vn.getUTCDate()).padStart(2, '0');
         const mm = String(vn.getUTCMonth() + 1).padStart(2, '0');
         return `${vn.getUTCFullYear()}-${mm}-${dd}`;
+    }
+
+    function renderTopCommands(stats) {
+        if (!stats || typeof stats !== 'object') return '';
+        const entries = Object.entries(stats)
+            .filter(([, v]) => Number(v) > 0)
+            .sort((a, b) => Number(b[1]) - Number(a[1]))
+            .slice(0, 6);
+        if (!entries.length) return '';
+        return `<div class="cmd-bar">${entries.map(([k, v]) => `<span class="cmd-tag">${escHtml(k)}: ${v}</span>`).join('')}</div>`;
+    }
+
+    function formatTopCommandsText(stats) {
+        if (!stats || typeof stats !== 'object') return '';
+        return Object.entries(stats)
+            .filter(([, v]) => Number(v) > 0)
+            .sort((a, b) => Number(b[1]) - Number(a[1]))
+            .slice(0, 8)
+            .map(([k, v]) => `${k}(${v})`)
+            .join(', ');
     }
 
     async function apiRequest(method, query = '', body = null) {
@@ -387,23 +617,40 @@
         $('loginView').classList.remove('hidden');
     }
 
-    async function loadData() {
+    async function loadData(notify = false) {
         const q = ($('searchInput').value || '').trim();
         const qs = q ? '?q=' + encodeURIComponent(q) : '';
         const data = await apiRequest('GET', qs);
         STATE.customers = data.customers || [];
         STATE.trials = data.trials || [];
-        if (data.settings && typeof data.settings.trialDays === 'number') {
-            STATE.trialDays = data.settings.trialDays;
-            $('trialDaysInput').value = STATE.trialDays;
+        STATE.violations = data.violations || [];
+        STATE.bannedHwids = data.bannedHwids || [];
+        if (data.settings) {
+            STATE.settings = data.settings;
+            $('trialDaysInput').value = data.settings.trialDays;
+            $('offlineDaysInput').value = data.settings.offlineDays;
+            $('windowMinInput').value = data.settings.concurrentWindowMinutes;
+            $('subHeader').textContent = `Offline ${data.settings.offlineDays} ngày • Song song ${data.settings.concurrentWindowMinutes} phút • Zalo 0337243393`;
+            const tg = $('tgStatus');
+            tg.textContent = data.settings.telegramConfigured ? 'Telegram: Đã bật' : 'Telegram: Chưa bật';
+            tg.className = 'badge ' + (data.settings.telegramConfigured ? 'b-ok' : 'b-exp');
         }
 
         $('stTotal').textContent = data.stats.totalCustomers || 0;
         $('stActive').textContent = data.stats.activeCount || 0;
+        $('stSoon').textContent = data.stats.expiringSoonCount || 0;
         $('stTrials').textContent = data.stats.totalTrials || 0;
-        $('tabCustomers').textContent = `Khách bản quyền (${STATE.customers.length})`;
+        $('stViolations').textContent = data.stats.violationCount || 0;
+        $('stBanned').textContent = data.stats.bannedCount || 0;
+
+        $('tabCustomers').textContent = `Bản quyền (${STATE.customers.length})`;
         $('tabTrials').textContent = `Dùng thử (${STATE.trials.length})`;
+        $('tabViolations').textContent = `Vi phạm (${STATE.violations.length})`;
+        $('tabBanned').textContent = `Cấm HWID (${STATE.bannedHwids.length})`;
+
+        renderFilters();
         renderList();
+        if (notify) showToast('Đã tải dữ liệu mới nhất!');
     }
 
     function onSearchInput() {
@@ -411,81 +658,173 @@
         STATE.searchTimer = setTimeout(() => loadData().catch((e) => showToast(e.message)), 300);
     }
 
-    function switchTab(tab) {
+    function switchTab(tab, filter = 'all') {
         STATE.tab = tab;
+        STATE.filter = filter;
         $('tabCustomers').classList.toggle('active', tab === 'customers');
         $('tabTrials').classList.toggle('active', tab === 'trials');
+        $('tabViolations').classList.toggle('active', tab === 'violations');
+        $('tabBanned').classList.toggle('active', tab === 'banned');
+        $('fabBtn').textContent = tab === 'banned' ? '+ Cấm HWID mới' : '+ Cấp quyền mới';
+        renderFilters();
         renderList();
     }
 
-    async function saveTrialDays() {
-        const val = Number($('trialDaysInput').value);
-        if (!Number.isFinite(val) || val < 0 || val > 365) {
-            return showToast('Nhập số ngày từ 0 đến 365!');
+    function onFabClick() {
+        if (STATE.tab === 'banned') openBanModal('', '', '');
+        else openAddModal();
+    }
+
+    function setFilter(f) {
+        STATE.filter = f;
+        renderFilters();
+        renderList();
+    }
+
+    function renderFilters() {
+        const bar = $('filterBar');
+        let items = [];
+        if (STATE.tab === 'customers') {
+            items = [
+                ['all', 'Tất cả'],
+                ['active', 'Hoạt động'],
+                ['soon', 'Sắp hết hạn ≤7n'],
+                ['expired', 'Hết hạn'],
+                ['revoked', 'Đã khóa'],
+                ['level2', 'Bật chặn Mức 2']
+            ];
+        } else if (STATE.tab === 'trials') {
+            items = [
+                ['all', 'Tất cả'],
+                ['active', 'Còn hạn'],
+                ['expired', 'Hết hạn'],
+                ['revoked', 'Đã khóa']
+            ];
+        } else if (STATE.tab === 'violations') {
+            items = [
+                ['all', 'Tất cả vi phạm'],
+                ['live', 'Đang chạy song song'],
+                ['diffip', 'Khác IP / Tỉnh'],
+                ['level1', 'Mức 1 (Cảnh báo)'],
+                ['level2', 'Mức 2 (Đang chặn)']
+            ];
         }
-        $('btnSaveTrialDays').disabled = true;
+        bar.innerHTML = items.map(([k, lbl]) =>
+            `<button class="pill ${STATE.filter === k ? 'active' : ''}" onclick="setFilter('${k}')">${lbl}</button>`
+        ).join('');
+    }
+
+    async function saveSettings() {
+        const trialDays = Math.floor(Number($('trialDaysInput').value));
+        const offlineDays = Math.floor(Number($('offlineDaysInput').value));
+        const concurrentWindowMinutes = Math.floor(Number($('windowMinInput').value));
+
+        $('btnSaveSettings').disabled = true;
         try {
-            const res = await apiRequest('POST', '', { action: 'save_settings', trialDays: Math.floor(val) });
-            STATE.trialDays = res.trialDays;
-            $('trialDaysInput').value = res.trialDays;
+            const res = await apiRequest('POST', '', {
+                action: 'save_settings',
+                trialDays,
+                offlineDays,
+                concurrentWindowMinutes
+            });
             showToast(res.message);
+            await loadData();
         } catch (e) {
             showToast(e.message);
         } finally {
-            $('btnSaveTrialDays').disabled = false;
+            $('btnSaveSettings').disabled = false;
         }
     }
 
     function renderList() {
         const box = $('listContainer');
         const now = Date.now();
+        const soonMs = now + 7 * 86400000;
+        const windowMs = (STATE.settings.concurrentWindowMinutes || 30) * 60 * 1000;
 
+        // ===== 1. TAB KHÁCH BẢN QUYỀN =====
         if (STATE.tab === 'customers') {
-            if (!STATE.customers.length) {
-                box.innerHTML = '<div class="empty">Chưa có khách hàng bản quyền nào. Bấm "+ Cấp quyền mới" để thêm!</div>';
+            const filtered = STATE.customers.filter((c) => {
+                const expMs = c.expiresAt ? new Date(c.expiresAt).getTime() : null;
+                const isExp = expMs !== null && now > expMs;
+                if (STATE.filter === 'active') return !c.isRevoked && !isExp;
+                if (STATE.filter === 'soon') return !c.isRevoked && expMs !== null && expMs > now && expMs <= soonMs;
+                if (STATE.filter === 'expired') return !c.isRevoked && isExp;
+                if (STATE.filter === 'revoked') return Boolean(c.isRevoked);
+                if (STATE.filter === 'level2') return Boolean(c.blockConcurrent);
+                return true;
+            });
+
+            if (!filtered.length) {
+                box.innerHTML = '<div class="empty">Không có khách hàng nào khớp bộ lọc.</div>';
                 return;
             }
-            box.innerHTML = STATE.customers.map((c) => {
+
+            box.innerHTML = filtered.map((c) => {
                 const expMs = c.expiresAt ? new Date(c.expiresAt).getTime() : null;
                 const isExpired = expMs !== null && now > expMs;
-                let badge = '<span class="badge b-ok">Hoạt động</span>';
-                if (c.isRevoked) badge = '<span class="badge b-lock">Đã khóa</span>';
-                else if (isExpired) badge = '<span class="badge b-exp">Hết hạn</span>';
-                else if (expMs === null) badge = '<span class="badge b-life">Vĩnh viễn</span>';
+                const badges = [];
+                if (c.isRevoked) badges.push('<span class="badge b-lock">Đã khóa</span>');
+                else if (isExpired) badges.push('<span class="badge b-exp">Hết hạn</span>');
+                else if (expMs === null) badges.push('<span class="badge b-life">Vĩnh viễn</span>');
+                else badges.push('<span class="badge b-ok">Hoạt động</span>');
+
+                if (c.isConcurrentNow) badges.push('<span class="badge b-live">ĐANG SONG SONG</span>');
+                if (c.blockConcurrent) badges.push('<span class="badge b-l2">Chặn M2 (Off 1n)</span>');
+                else if ((c.concurrentViolationCount || 0) > 0) badges.push(`<span class="badge b-l1">Cờ M1 (${c.concurrentViolationCount})</span>`);
 
                 const devices = Array.isArray(c.devices) ? c.devices : [];
                 const maxDev = c.maxDevices || 2;
                 const expText = expMs === null ? 'Vĩnh viễn' : fmtVnDate(c.expiresAt);
+                const offText = c.effectiveOfflineDays ? ` • Offline: ${c.effectiveOfflineDays}n` : '';
 
                 const devHtml = devices.length
-                    ? `<div class="dev-list">${devices.map((d) => `
+                    ? `<div class="dev-list">${devices.map((d) => {
+                        const lastSeenRaw = d.lastHeartbeatAt || d.lastSyncAt;
+                        const isOnline = d.sessionActive !== false && lastSeenRaw && (now - new Date(lastSeenRaw).getTime()) <= windowMs;
+                        const envParts = [];
+                        if (d.cadVersion) envParts.push('CAD ' + d.cadVersion);
+                        if (d.pluginVersion) envParts.push('TTFL ' + d.pluginVersion);
+                        const geoParts = [];
+                        if (d.lastCity) geoParts.push(d.lastCity);
+                        if (d.lastIp) geoParts.push(d.lastIp);
+
+                        return `
                         <div class="dev-item">
                             <div class="dev-info">
-                                <div class="dev-name">${escHtml(d.machineName || 'PC')} • Mở CAD: ${d.launchCount || 0} lần</div>
-                                <div class="dev-sub">HWID: ${escHtml(String(d.hwid || '').slice(0, 12))} • Đồng bộ: ${fmtVnDate(d.lastSyncAt, true)}</div>
+                                <div class="dev-name"><span class="${isOnline ? 'dot-online' : 'dot-offline'}"></span>${escHtml(d.machineName || 'PC')} • Mở: ${d.launchCount || 0} lần${envParts.length ? ' • ' + escHtml(envParts.join(' / ')) : ''}</div>
+                                <div class="dev-sub">HWID: ${escHtml(String(d.hwid || '').slice(0, 14))}${geoParts.length ? ' • ' + escHtml(geoParts.join(' — ')) : ''} • Hoạt động: ${fmtVnDate(lastSeenRaw, true)}</div>
                             </div>
-                            <button class="btn btn-red btn-sm" onclick="removeDevice('${c._id}','${escHtml(d.hwid)}')">Gỡ máy</button>
-                        </div>`).join('')}</div>`
-                    : '<div class="card-meta" style="margin-top:6px;">Chưa kích hoạt máy nào (0/' + maxDev + ')</div>';
+                            <div class="dev-btns">
+                                <button class="btn btn-red btn-xs" onclick="removeDevice('${c._id}','${escJs(d.hwid)}')">Gỡ máy</button>
+                                <button class="btn btn-purple btn-xs" onclick="openBanModal('${escJs(d.hwid)}','${escJs(c.email)}','${escJs(d.machineName || 'PC')}')">Cấm HWID</button>
+                            </div>
+                        </div>`;
+                    }).join('')}</div>`
+                    : `<div class="card-meta" style="margin-top:6px;">Chưa kích hoạt máy nào (0/${maxDev})</div>`;
 
                 return `
-                    <div class="card">
+                    <div class="card ${c.isConcurrentNow ? 'card-danger' : ''}">
                         <div class="card-head">
                             <div>
                                 <div class="card-email">${escHtml(c.email)}</div>
                                 <div class="card-meta">
-                                    ${c.name ? '<b>' + escHtml(c.name) + '</b> • ' : ''}${c.phone ? escHtml(c.phone) + ' • ' : ''}Hạn: <b>${expText}</b> • Máy: ${devices.length}/${maxDev} • Tổng mở: ${c.launchCount || 0}
-                                    ${c.note ? '<br/>Ghi chú: ' + escHtml(c.note) : ''}
+                                    ${c.name ? '<b>' + escHtml(c.name) + '</b> • ' : ''}${c.phone ? escHtml(c.phone) + ' • ' : ''}Hạn: <b>${expText}</b> • Máy: ${devices.length}/${maxDev}${offText} • Mở: ${c.launchCount || 0}
+                                    ${c.note ? '<br/>Ghi chú: ' + escHtml(c.note).replace(/\n/g, '<br/>') : ''}
                                 </div>
+                                ${renderTopCommands(c.commandStats)}
                             </div>
-                            ${badge}
+                            <div class="badges">${badges.join('')}</div>
                         </div>
                         ${devHtml}
                         <div class="card-actions">
                             <button class="btn btn-sm" onclick="openEditModal('${c._id}')">Sửa</button>
+                            <button class="btn btn-primary btn-sm" onclick="adjustCustomerDays('${c._id}')">+/- Ngày</button>
                             <button class="btn btn-green btn-sm" onclick="extendCustomer('${c._id}', 365, false)">+1 năm</button>
                             <button class="btn btn-sm" onclick="extendCustomer('${c._id}', 0, true)">Vĩnh viễn</button>
-                            <button class="btn btn-amber btn-sm" onclick="toggleRevoke('${c._id}', ${!c.isRevoked})">${c.isRevoked ? 'Mở khóa' : 'Khóa'}</button>
+                            <button class="btn ${c.blockConcurrent ? 'btn-red-solid' : 'btn-purple'} btn-sm" onclick="toggleBlockConcurrent('${c._id}', ${!c.blockConcurrent})">${c.blockConcurrent ? 'M2: ĐANG CHẶN' : 'Bật chặn M2'}</button>
+                            <button class="btn btn-amber btn-sm" onclick="openPenaltyModal('${c._id}')">Phạt</button>
+                            <button class="btn btn-sm" onclick="toggleRevoke('${c._id}', ${!c.isRevoked})">${c.isRevoked ? 'Mở khóa' : 'Khóa'}</button>
                             <button class="btn btn-red btn-sm" onclick="deleteCustomer('${c._id}')">Xóa</button>
                         </div>
                     </div>`;
@@ -493,39 +832,163 @@
             return;
         }
 
-        if (!STATE.trials.length) {
-            box.innerHTML = '<div class="empty">Chưa có máy nào kích hoạt dùng thử.</div>';
+        // ===== 2. TAB DÙNG THỬ =====
+        if (STATE.tab === 'trials') {
+            const filtered = STATE.trials.filter((t) => {
+                const expMs = t.expiresAt ? new Date(t.expiresAt).getTime() : 0;
+                const isExp = now > expMs;
+                if (STATE.filter === 'active') return !t.isRevoked && !isExp;
+                if (STATE.filter === 'expired') return !t.isRevoked && isExp;
+                if (STATE.filter === 'revoked') return Boolean(t.isRevoked);
+                return true;
+            });
+
+            if (!filtered.length) {
+                box.innerHTML = '<div class="empty">Không có máy dùng thử nào khớp bộ lọc.</div>';
+                return;
+            }
+
+            box.innerHTML = filtered.map((t) => {
+                const expMs = t.expiresAt ? new Date(t.expiresAt).getTime() : 0;
+                const daysLeft = Math.ceil((expMs - now) / 86400000);
+                let badge = daysLeft > 0
+                    ? `<span class="badge b-ok">Còn ${daysLeft} ngày</span>`
+                    : '<span class="badge b-exp">Hết hạn thử</span>';
+                if (t.isRevoked) badge = '<span class="badge b-lock">Đã khóa thử</span>';
+
+                const geoText = [t.lastCity, t.lastIp].filter(Boolean).join(' — ');
+                const envText = [t.cadVersion ? 'CAD ' + t.cadVersion : '', t.pluginVersion ? 'TTFL ' + t.pluginVersion : ''].filter(Boolean).join(' / ');
+
+                return `
+                    <div class="card">
+                        <div class="card-head">
+                            <div>
+                                <div class="card-email">${escHtml(t.email || '(Không có Gmail)')}</div>
+                                <div class="card-meta">
+                                    Máy: <b>${escHtml(t.machineName || 'PC')}</b> • HWID: ${escHtml(String(t.hwid || '').slice(0, 14))}${envText ? ' • ' + escHtml(envText) : ''}<br/>
+                                    ${geoText ? 'Vị trí/IP: <b>' + escHtml(geoText) + '</b><br/>' : ''}
+                                    Bắt đầu: ${fmtVnDate(t.startedAt, true)} • Hết hạn: <b>${fmtVnDate(t.expiresAt, true)}</b><br/>
+                                    Mở CAD: <b>${t.launchCount || 0} lần</b> • Đồng bộ: ${fmtVnDate(t.lastHeartbeatAt || t.lastSyncAt, true)}
+                                    ${t.note ? '<br/>Ghi chú: <b>' + escHtml(t.note) + '</b>' : ''}
+                                </div>
+                                ${renderTopCommands(t.commandStats)}
+                            </div>
+                            <div class="badges">${badge}</div>
+                        </div>
+                        <div class="card-actions">
+                            <button class="btn btn-primary btn-sm" onclick="openUpgradeModal('${t._id}')">Nâng cấp trả tiền</button>
+                            <button class="btn btn-green btn-sm" onclick="adjustTrialDays('${t._id}')">+/- Ngày</button>
+                            <button class="btn btn-sm" onclick="openTrialModal('${t._id}')">Sửa / Ghi chú</button>
+                            <button class="btn btn-amber btn-sm" onclick="toggleTrialRevoke('${t._id}', ${!t.isRevoked})">${t.isRevoked ? 'Mở thử' : 'Khóa thử'}</button>
+                            <button class="btn btn-purple btn-sm" onclick="openBanModal('${escJs(t.hwid)}','${escJs(t.email || '')}','${escJs(t.machineName || 'PC')}')">Cấm HWID</button>
+                            <button class="btn btn-red btn-sm" onclick="deleteTrial('${t._id}')">Xóa / Reset</button>
+                        </div>
+                    </div>`;
+            }).join('');
             return;
         }
-        box.innerHTML = STATE.trials.map((t) => {
-            const expMs = t.expiresAt ? new Date(t.expiresAt).getTime() : 0;
-            const daysLeft = Math.ceil((expMs - now) / 86400000);
-            const badge = daysLeft > 0
-                ? `<span class="badge b-ok">Còn ${daysLeft} ngày</span>`
-                : '<span class="badge b-exp">Hết hạn thử</span>';
 
-            return `
-                <div class="card">
-                    <div class="card-head">
-                        <div>
-                            <div class="card-email">${escHtml(t.email || '(Không có Gmail)')}</div>
-                            <div class="card-meta">
-                                Máy: <b>${escHtml(t.machineName || 'PC')}</b> • HWID: ${escHtml(String(t.hwid || '').slice(0, 12))}<br/>
-                                Bắt đầu: ${fmtVnDate(t.startedAt, true)} • Hết hạn: <b>${fmtVnDate(t.expiresAt, true)}</b><br/>
-                                Mở CAD: <b>${t.launchCount || 0} lần</b> • Đồng bộ gần nhất: ${fmtVnDate(t.lastSyncAt, true)}
+        // ===== 3. TAB VI PHẠM (GOM GMAIL CHẠY SONG SONG) =====
+        if (STATE.tab === 'violations') {
+            const filteredV = STATE.violations.filter((v) => {
+                if (STATE.filter === 'live') return Boolean(v.isConcurrentNow);
+                if (STATE.filter === 'diffip') return Boolean(v.hasDifferentIpViolation);
+                if (STATE.filter === 'level1') return !v.blockConcurrent;
+                if (STATE.filter === 'level2') return Boolean(v.blockConcurrent);
+                return true;
+            });
+
+            const banner = `<div class="info-banner">
+                <b>Cơ chế 4 nấc bảo vệ bản quyền (${STATE.settings.concurrentWindowMinutes || 30} phút):</b>
+                Khi tắt AutoCAD máy tự giải phóng phiên (không bắt oan). Trùng từ 2 máy trở lên sẽ tự gom về đây;
+                khác IP/Tỉnh tự hiện popup cảnh cáo trên CAD từ lần 2. Bật <b>Mức 2</b> sẽ chặn máy mở sau & tự ép hạn Offline về <b>1 ngày</b>.
+            </div>`;
+
+            if (!filteredV.length) {
+                box.innerHTML = banner + '<div class="empty">Hiện chưa ghi nhận Gmail nào vi phạm khớp bộ lọc.</div>';
+                return;
+            }
+
+            box.innerHTML = banner + filteredV.map((c) => {
+                const badges = [];
+                if (c.isConcurrentNow) badges.push(`<span class="badge b-live">ĐANG SONG SONG (${c.activeNowCount} máy)</span>`);
+                if (c.hasDifferentIpViolation) badges.push('<span class="badge b-diffip">KHÁC IP / TỈNH</span>');
+                if (c.blockConcurrent) badges.push('<span class="badge b-l2">MỨC 2: CHẶN + OFF 1N</span>');
+                else badges.push('<span class="badge b-l1">MỨC 1: CẢNH BÁO</span>');
+                badges.push(`<span class="badge b-exp">${c.concurrentViolationCount || 0} lần vi phạm</span>`);
+                if (c.isRevoked) badges.push('<span class="badge b-lock">Đã khóa TK</span>');
+
+                const logs = Array.isArray(c.recentViolations) ? c.recentViolations.slice(-6).reverse() : [];
+                const logHtml = logs.length
+                    ? `<div class="log-box">
+                        <div style="font-weight:700; color:#e2e8f0; margin-bottom:4px;">Lịch sử trùng máy gần nhất:</div>
+                        ${logs.map((lg) => `
+                            <div class="log-row">
+                                <b>${fmtVnDate(lg.at, true)}</b> •
+                                ${lg.level === 2 ? '<span style="color:#f87171;">[M2 Chặn]</span>' : '<span style="color:#fbbf24;">[M1 Cảnh báo]</span>'}
+                                ${lg.differentIp ? '<span style="color:#d8b4fe; font-weight:700;"> [KHÁC IP]</span>' : ''}
+                                Máy: <b>${escHtml((lg.devices || []).join(' + '))}</b>
+                                ${lg.triggerIp ? ' <span style="color:#64748b;">(' + escHtml(lg.triggerIp) + ')</span>' : ''}
+                            </div>`).join('')}
+                    </div>`
+                    : '';
+
+                const activeList = Array.isArray(c.activeNowDevices) && c.activeNowDevices.length
+                    ? `<div class="card-meta" style="color:#fca5a5;">Đang hoạt động: ${c.activeNowDevices.map((d) => `<b>${escHtml(d.machineName)}</b>${d.location ? ' (' + escHtml(d.location) + ')' : ''} [${fmtVnDate(d.lastSeenAt, true)}]`).join(' • ')}</div>`
+                    : '';
+
+                return `
+                    <div class="card card-danger">
+                        <div class="card-head">
+                            <div>
+                                <div class="card-email">${escHtml(c.email)}</div>
+                                <div class="card-meta">
+                                    ${c.name ? '<b>' + escHtml(c.name) + '</b> • ' : ''}${c.phone ? escHtml(c.phone) + ' • ' : ''}Vi phạm gần nhất: <b>${fmtVnDate(c.lastViolationAt, true)}</b>
+                                    ${c.note ? '<br/>Ghi chú: ' + escHtml(c.note).replace(/\n/g, '<br/>') : ''}
+                                </div>
+                                ${activeList}
                             </div>
+                            <div class="badges">${badges.join('')}</div>
                         </div>
-                        ${badge}
+                        ${logHtml}
+                        <div class="card-actions">
+                            <button class="btn ${c.blockConcurrent ? 'btn-amber' : 'btn-red-solid'} btn-sm" onclick="toggleBlockConcurrent('${c._id}', ${!c.blockConcurrent})">
+                                ${c.blockConcurrent ? 'Hạ về Mức 1' : 'Bật Mức 2 (Chặn + Off 1n)'}
+                            </button>
+                            <button class="btn btn-amber btn-sm" onclick="openPenaltyModal('${c._id}')">Phạt trừ ngày / 1 máy</button>
+                            <button class="btn btn-sm" onclick="toggleRevoke('${c._id}', ${!c.isRevoked})">${c.isRevoked ? 'Mở khóa TK' : 'Khóa TK luôn'}</button>
+                            <button class="btn btn-green btn-sm" onclick="clearViolations('${c._id}')">Xóa cờ</button>
+                        </div>
+                    </div>`;
+            }).join('');
+            return;
+        }
+
+        // ===== 4. TAB CẤM HWID (BLACKLIST) =====
+        if (!STATE.bannedHwids.length) {
+            box.innerHTML = '<div class="empty">Chưa có thiết bị (HWID) nào trong danh sách cấm vĩnh viễn.</div>';
+            return;
+        }
+
+        box.innerHTML = STATE.bannedHwids.map((b) => `
+            <div class="card card-danger">
+                <div class="card-head">
+                    <div>
+                        <div class="card-email">HWID: ${escHtml(b.hwid)}</div>
+                        <div class="card-meta">
+                            ${b.email ? 'Gmail: <b>' + escHtml(b.email) + '</b> • ' : ''}${b.machineName ? 'Máy: <b>' + escHtml(b.machineName) + '</b> • ' : ''}Cấm lúc: ${fmtVnDate(b.bannedAt, true)}<br/>
+                            Lý do: <b style="color:#fca5a5;">${escHtml(b.reason || '—')}</b>
+                        </div>
                     </div>
-                    <div class="card-actions">
-                        <button class="btn btn-primary btn-sm" onclick="openUpgradeModal('${t._id}')">Nâng cấp trả tiền</button>
-                        <button class="btn btn-green btn-sm" onclick="extendTrial('${t._id}')">+Ngày thử</button>
-                        <button class="btn btn-red btn-sm" onclick="deleteTrial('${t._id}')">Xóa / Reset thử</button>
-                    </div>
-                </div>`;
-        }).join('');
+                    <span class="badge b-lock">ĐÃ CẤM VĨNH VIỄN</span>
+                </div>
+                <div class="card-actions">
+                    <button class="btn btn-green btn-sm" onclick="unbanHwid('${escJs(b.hwid)}')">Gỡ cấm HWID này</button>
+                </div>
+            </div>`).join('');
     }
 
+    // ===== MODALS KHÁCH HÀNG =====
     function onExpiryModeChange() {
         $('mDateWrap').classList.toggle('hidden', $('mExpiryMode').value !== 'date');
     }
@@ -538,8 +1001,10 @@
         $('mName').value = '';
         $('mPhone').value = '';
         $('mMaxDevices').value = '2';
+        $('mCustomOffline').value = '';
         $('mExpiryMode').value = 'days_365';
         $('mDate').value = '';
+        $('mBlockConcurrent').checked = false;
         $('mNote').value = '';
         onExpiryModeChange();
         $('modalBg').classList.remove('hidden');
@@ -555,6 +1020,7 @@
         $('mName').value = c.name || '';
         $('mPhone').value = c.phone || '';
         $('mMaxDevices').value = c.maxDevices || 2;
+        $('mCustomOffline').value = c.customOfflineDays ? String(c.customOfflineDays) : '';
         if (!c.expiresAt) {
             $('mExpiryMode').value = 'lifetime';
             $('mDate').value = '';
@@ -562,6 +1028,7 @@
             $('mExpiryMode').value = 'date';
             $('mDate').value = toVnInputDate(c.expiresAt);
         }
+        $('mBlockConcurrent').checked = Boolean(c.blockConcurrent);
         $('mNote').value = c.note || '';
         onExpiryModeChange();
         $('modalBg').classList.remove('hidden');
@@ -577,9 +1044,11 @@
         $('mName').value = '';
         $('mPhone').value = '';
         $('mMaxDevices').value = '2';
+        $('mCustomOffline').value = '';
         $('mExpiryMode').value = 'days_365';
         $('mDate').value = '';
-        $('mNote').value = `Nâng cấp từ máy ${t.machineName || 'PC'}`;
+        $('mBlockConcurrent').checked = false;
+        $('mNote').value = t.note ? `${t.note} (từ máy ${t.machineName || 'PC'})` : `Nâng cấp từ máy ${t.machineName || 'PC'}`;
         onExpiryModeChange();
         $('modalBg').classList.remove('hidden');
     }
@@ -599,6 +1068,8 @@
             name: $('mName').value.trim(),
             phone: $('mPhone').value.trim(),
             maxDevices: Number($('mMaxDevices').value) || 2,
+            customOfflineDays: $('mCustomOffline').value.trim(),
+            blockConcurrent: $('mBlockConcurrent').checked,
             note: $('mNote').value.trim()
         };
 
@@ -626,6 +1097,159 @@
         }
     }
 
+    // ===== MODAL SỬA DÙNG THỬ =====
+    function openTrialModal(id) {
+        const t = STATE.trials.find((x) => x._id === id);
+        if (!t) return;
+        $('tmId').value = t._id;
+        $('tmHeader').innerHTML = `Gmail: <b>${escHtml(t.email || '—')}</b> • Máy: <b>${escHtml(t.machineName || 'PC')}</b>`;
+        $('tmDate').value = toVnInputDate(t.expiresAt);
+        $('tmRevoked').checked = Boolean(t.isRevoked);
+        $('tmNote').value = t.note || '';
+        $('trialModalBg').classList.remove('hidden');
+    }
+    function closeTrialModal() { $('trialModalBg').classList.add('hidden'); }
+
+    async function submitTrialModal() {
+        $('btnSaveTrialModal').disabled = true;
+        try {
+            const res = await apiRequest('POST', '', {
+                action: 'edit_trial',
+                id: $('tmId').value.trim(),
+                expiresAtDate: $('tmDate').value,
+                isRevoked: $('tmRevoked').checked,
+                note: $('tmNote').value.trim()
+            });
+            closeTrialModal();
+            showToast(res.message);
+            await loadData();
+        } catch (e) { showToast(e.message); }
+        finally { $('btnSaveTrialModal').disabled = false; }
+    }
+
+    // ===== MODAL PHẠT VI PHẠM (NẤC 3) =====
+    function openPenaltyModal(id) {
+        const c = STATE.customers.find((x) => x._id === id);
+        if (!c) return;
+        $('pmId').value = c._id;
+        $('pmHeader').innerHTML = `Tài khoản: <b>${escHtml(c.email)}</b> (${c.concurrentViolationCount || 0} lần vi phạm)`;
+        $('pmDeductDays').value = c.expiresAt ? '30' : '0';
+        $('pmLevel2').checked = true;
+        $('pmLimitOne').checked = false;
+        $('pmReason').value = c.hasDifferentIpViolation ? 'Chia sẻ tài khoản chạy song song khác IP' : 'Vi phạm chạy đồng thời nhiều máy';
+        $('penaltyModalBg').classList.remove('hidden');
+    }
+    function closePenaltyModal() { $('penaltyModalBg').classList.add('hidden'); }
+
+    async function submitPenalty() {
+        $('btnConfirmPenalty').disabled = true;
+        try {
+            const res = await apiRequest('POST', '', {
+                action: 'penalize_customer',
+                id: $('pmId').value.trim(),
+                deductDays: Number($('pmDeductDays').value) || 0,
+                enableLevel2: $('pmLevel2').checked,
+                limitOneDevice: $('pmLimitOne').checked,
+                reason: $('pmReason').value.trim()
+            });
+            closePenaltyModal();
+            showToast(res.message);
+            await loadData();
+        } catch (e) { showToast(e.message); }
+        finally { $('btnConfirmPenalty').disabled = false; }
+    }
+
+    // ===== MODAL CẤM HWID (NẤC 4) =====
+    function openBanModal(hwid, email, machineName) {
+        $('bmHwid').value = hwid || '';
+        $('bmEmail').value = email || '';
+        $('bmMachine').value = machineName || '';
+        $('bmReason').value = 'Vi phạm nghiêm trọng / lạm dụng bản quyền';
+        $('banModalBg').classList.remove('hidden');
+    }
+    function closeBanModal() { $('banModalBg').classList.add('hidden'); }
+
+    async function submitBanHwid() {
+        const hwid = $('bmHwid').value.trim();
+        if (!hwid) return showToast('Vui lòng nhập mã HWID!');
+        $('btnConfirmBan').disabled = true;
+        try {
+            const res = await apiRequest('POST', '', {
+                action: 'ban_hwid',
+                hwid,
+                email: $('bmEmail').value.trim(),
+                machineName: $('bmMachine').value.trim(),
+                reason: $('bmReason').value.trim()
+            });
+            closeBanModal();
+            showToast(res.message);
+            await loadData();
+        } catch (e) { showToast(e.message); }
+        finally { $('btnConfirmBan').disabled = false; }
+    }
+
+    async function unbanHwid(hwid) {
+        if (!confirm(`Gỡ cấm cho HWID ${hwid}?`)) return;
+        try {
+            const res = await apiRequest('POST', '', { action: 'unban_hwid', hwid });
+            showToast(res.message);
+            await loadData();
+        } catch (e) { showToast(e.message); }
+    }
+
+    // ===== MODAL XÓA KHÁCH HÀNG (MẬT KHẨU LẦN 2) =====
+    function deleteCustomer(id) {
+        const c = STATE.customers.find((x) => x._id === id);
+        if (!c) return;
+        $('dmId').value = c._id;
+        $('dmPassword').value = '';
+        $('dmInfo').innerHTML = `Bạn sắp xóa vĩnh viễn bản quyền của:<br/><b>${escHtml(c.email)}</b>${c.name ? ' (' + escHtml(c.name) + ')' : ''}<br/>Thao tác này <b>không thể hoàn tác</b>!`;
+        $('deleteModalBg').classList.remove('hidden');
+        setTimeout(() => $('dmPassword').focus(), 50);
+    }
+    function closeDeleteModal() {
+        $('dmPassword').value = '';
+        $('deleteModalBg').classList.add('hidden');
+    }
+
+    async function submitDeleteCustomer() {
+        const id = $('dmId').value.trim();
+        const confirmPassword = $('dmPassword').value.trim();
+        if (!confirmPassword) return showToast('Vui lòng nhập mật khẩu quản trị lần 2!');
+
+        $('btnConfirmDelete').disabled = true;
+        try {
+            const res = await apiRequest('POST', '', {
+                action: 'delete_customer',
+                id,
+                confirmPassword
+            });
+            closeDeleteModal();
+            showToast(res.message);
+            await loadData();
+        } catch (e) {
+            showToast(e.message);
+            $('dmPassword').select();
+        } finally {
+            $('btnConfirmDelete').disabled = false;
+        }
+    }
+
+    // ===== HÀNH ĐỘNG NHANH =====
+    async function adjustCustomerDays(id) {
+        const input = prompt('Nhập số ngày muốn CỘNG hoặc TRỪ (VD: 30 để cộng, -10 để trừ):', '30');
+        if (input === null) return;
+        const days = Math.trunc(Number(input));
+        if (!Number.isFinite(days) || days === 0 || days < -3650 || days > 3650) {
+            return showToast('Nhập số nguyên khác 0 (-3650 đến 3650)!');
+        }
+        try {
+            const res = await apiRequest('POST', '', { action: 'adjust_customer_days', id, days });
+            showToast(res.message);
+            await loadData();
+        } catch (e) { showToast(e.message); }
+    }
+
     async function extendCustomer(id, days, lifetime) {
         const label = lifetime ? 'chuyển sang VĨNH VIỄN' : `gia hạn thêm ${days} ngày`;
         if (!confirm(`Xác nhận ${label} cho khách hàng này?`)) return;
@@ -636,15 +1260,24 @@
         } catch (e) { showToast(e.message); }
     }
 
-    async function extendTrial(id) {
-        const input = prompt('Nhập số ngày muốn cộng thêm cho máy dùng thử này:', '3');
+    async function adjustTrialDays(id) {
+        const input = prompt('Nhập số ngày CỘNG hoặc TRỪ cho máy dùng thử (VD: 3 hoặc -3):', '3');
         if (input === null) return;
-        const days = Math.floor(Number(input));
-        if (!Number.isFinite(days) || days <= 0 || days > 365) {
-            return showToast('Số ngày không hợp lệ (1–365)!');
+        const days = Math.trunc(Number(input));
+        if (!Number.isFinite(days) || days === 0 || days < -365 || days > 365) {
+            return showToast('Số ngày không hợp lệ (-365 đến 365, khác 0)!');
         }
         try {
-            const res = await apiRequest('POST', '', { action: 'extend_trial', id, days });
+            const res = await apiRequest('POST', '', { action: 'adjust_trial_days', id, days });
+            showToast(res.message);
+            await loadData();
+        } catch (e) { showToast(e.message); }
+    }
+
+    async function toggleTrialRevoke(id, isRevoked) {
+        if (!confirm(isRevoked ? 'Khóa phiên dùng thử này ngay lập tức?' : 'Mở khóa lại phiên dùng thử này?')) return;
+        try {
+            const res = await apiRequest('POST', '', { action: 'toggle_trial_revoke', id, isRevoked });
             showToast(res.message);
             await loadData();
         } catch (e) { showToast(e.message); }
@@ -668,10 +1301,22 @@
         } catch (e) { showToast(e.message); }
     }
 
-    async function deleteCustomer(id) {
-        if (!confirm('Xóa hẳn khách hàng này khỏi cơ sở dữ liệu?')) return;
+    async function toggleBlockConcurrent(id, blockConcurrent) {
+        const msg = blockConcurrent
+            ? 'Bật MỨC 2: Chặn máy mở sau trong khung song song & tự ép Offline tối đa 1 ngày?'
+            : 'Hạ về MỨC 1: Chỉ cảnh báo & ghi log?';
+        if (!confirm(msg)) return;
         try {
-            const res = await apiRequest('POST', '', { action: 'delete_customer', id });
+            const res = await apiRequest('POST', '', { action: 'toggle_block_concurrent', id, blockConcurrent });
+            showToast(res.message);
+            await loadData();
+        } catch (e) { showToast(e.message); }
+    }
+
+    async function clearViolations(id) {
+        if (!confirm('Xóa toàn bộ cờ và lịch sử vi phạm song song của tài khoản này?')) return;
+        try {
+            const res = await apiRequest('POST', '', { action: 'clear_violations', id });
             showToast(res.message);
             await loadData();
         } catch (e) { showToast(e.message); }
@@ -686,6 +1331,7 @@
         } catch (e) { showToast(e.message); }
     }
 
+    // ===== XUẤT EXCEL 4 SHEET =====
     async function exportExcel() {
         $('btnExport').disabled = true;
         try {
@@ -693,6 +1339,8 @@
             const now = Date.now();
             const customers = data.customers || [];
             const trials = data.trials || [];
+            const violations = data.violations || [];
+            const bans = data.bannedHwids || [];
 
             const paidRows = customers.map((c, idx) => {
                 const expMs = c.expiresAt ? new Date(c.expiresAt).getTime() : null;
@@ -703,7 +1351,7 @@
 
                 const devs = Array.isArray(c.devices) ? c.devices : [];
                 const devSummary = devs.map((d) =>
-                    `${d.machineName || 'PC'} (${String(d.hwid || '').slice(0, 12)}, mở ${d.launchCount || 0} lần, đồng bộ ${fmtVnDate(d.lastSyncAt, true)})`
+                    `${d.machineName || 'PC'} (${String(d.hwid || '').slice(0, 12)}, ${d.lastCity || d.lastIp || 'N/A'}, mở ${d.launchCount || 0})`
                 ).join(' | ');
 
                 return {
@@ -714,8 +1362,12 @@
                     'Trạng thái': status,
                     'Hạn sử dụng': expMs === null ? 'Vĩnh viễn' : fmtVnDate(c.expiresAt),
                     'Số máy': `${devs.length}/${c.maxDevices || 2}`,
+                    'Offline (ngày)': c.effectiveOfflineDays || 10,
+                    'Chính sách song song': c.blockConcurrent ? 'Mức 2 (Chặn)' : 'Mức 1 (Cảnh báo)',
+                    'Số lần vi phạm': Number(c.concurrentViolationCount) || 0,
                     'Tổng mở CAD': Number(c.launchCount) || 0,
-                    'Chi tiết máy đã kích hoạt': devSummary,
+                    'Lệnh dùng nhiều': formatTopCommandsText(c.commandStats),
+                    'Chi tiết máy': devSummary,
                     'Ghi chú': c.note || '',
                     'Ngày tạo': fmtVnDate(c.createdAt, true)
                 };
@@ -729,48 +1381,52 @@
                     'Gmail': t.email || '',
                     'Tên máy': t.machineName || '',
                     'Mã máy (HWID)': t.hwid || '',
-                    'Trạng thái': daysLeft > 0 ? `Còn ${daysLeft} ngày` : 'Hết hạn',
+                    'Vị trí / IP': [t.lastCity, t.lastIp].filter(Boolean).join(' - '),
+                    'CAD / TTFL': [t.cadVersion, t.pluginVersion].filter(Boolean).join(' / '),
+                    'Trạng thái': t.isRevoked ? 'Đã khóa' : (daysLeft > 0 ? `Còn ${daysLeft} ngày` : 'Hết hạn'),
                     'Ngày bắt đầu': fmtVnDate(t.startedAt, true),
                     'Ngày hết hạn': fmtVnDate(t.expiresAt, true),
-                    'Số lần mở CAD': Number(t.launchCount) || 0,
-                    'Đồng bộ gần nhất': fmtVnDate(t.lastSyncAt, true)
+                    'Số lần mở': Number(t.launchCount) || 0,
+                    'Lệnh dùng nhiều': formatTopCommandsText(t.commandStats),
+                    'Ghi chú': t.note || ''
                 };
             });
+
+            const violationRows = violations.map((v, idx) => ({
+                'STT': idx + 1,
+                'Gmail vi phạm': v.email || '',
+                'Họ tên': v.name || '',
+                'SĐT / Zalo': v.phone ? String(v.phone) : '',
+                'Khác IP/Tỉnh': v.hasDifferentIpViolation ? 'CÓ' : 'Không',
+                'Mức xử lý': v.blockConcurrent ? 'Mức 2 (Đang chặn)' : 'Mức 1 (Cảnh báo)',
+                'Tổng vi phạm': Number(v.concurrentViolationCount) || 0,
+                'Gần nhất': fmtVnDate(v.lastViolationAt, true),
+                'Các máy liên quan': (v.lastViolationDevices || []).map((d) => `${d.machineName}${d.location ? ' (' + d.location + ')' : ''}`).join(' + '),
+                'Ghi chú': v.note || ''
+            }));
+
+            const banRows = bans.map((b, idx) => ({
+                'STT': idx + 1,
+                'HWID': b.hwid || '',
+                'Gmail': b.email || '',
+                'Tên máy': b.machineName || '',
+                'Lý do cấm': b.reason || '',
+                'Ngày cấm': fmtVnDate(b.bannedAt, true)
+            }));
 
             const vnNow = new Date(now + 7 * 60 * 60 * 1000);
             const stamp = `${vnNow.getUTCFullYear()}${String(vnNow.getUTCMonth() + 1).padStart(2, '0')}${String(vnNow.getUTCDate()).padStart(2, '0')}_${String(vnNow.getUTCHours()).padStart(2, '0')}${String(vnNow.getUTCMinutes()).padStart(2, '0')}`;
 
             if (typeof XLSX !== 'undefined') {
                 const wb = XLSX.utils.book_new();
-                const wsPaid = XLSX.utils.json_to_sheet(paidRows.length ? paidRows : [{ 'Thông báo': 'Chưa có khách bản quyền' }]);
-                wsPaid['!cols'] = [
-                    { wch: 5 }, { wch: 28 }, { wch: 20 }, { wch: 15 }, { wch: 13 },
-                    { wch: 14 }, { wch: 9 }, { wch: 12 }, { wch: 46 }, { wch: 28 }, { wch: 18 }
-                ];
-                XLSX.utils.book_append_sheet(wb, wsPaid, 'Khach_Ban_Quyen');
-
-                const wsTrial = XLSX.utils.json_to_sheet(trialRows.length ? trialRows : [{ 'Thông báo': 'Chưa có máy dùng thử' }]);
-                wsTrial['!cols'] = [
-                    { wch: 5 }, { wch: 28 }, { wch: 20 }, { wch: 34 }, { wch: 14 },
-                    { wch: 18 }, { wch: 18 }, { wch: 14 }, { wch: 18 }
-                ];
-                XLSX.utils.book_append_sheet(wb, wsTrial, 'Khach_Dung_Thu');
-
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(paidRows.length ? paidRows : [{ 'Thông báo': 'Chưa có dữ liệu' }]), 'Khach_Ban_Quyen');
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(trialRows.length ? trialRows : [{ 'Thông báo': 'Chưa có dữ liệu' }]), 'Khach_Dung_Thu');
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(violationRows.length ? violationRows : [{ 'Thông báo': 'Chưa có dữ liệu' }]), 'Vi_Pham_Song_Song');
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(banRows.length ? banRows : [{ 'Thông báo': 'Chưa có dữ liệu' }]), 'Blacklist_HWID');
                 XLSX.writeFile(wb, `TTFL_BanQuyen_${stamp}.xlsx`);
-                showToast(`Đã xuất file TTFL_BanQuyen_${stamp}.xlsx (${paidRows.length} khách, ${trialRows.length} dùng thử)!`);
+                showToast(`Đã xuất Excel: ${paidRows.length} khách, ${trialRows.length} thử, ${violationRows.length} vi phạm, ${banRows.length} cấm!`);
             } else {
-                const rows = paidRows.length ? paidRows : trialRows;
-                if (!rows.length) return showToast('Chưa có dữ liệu để xuất!');
-                const headers = Object.keys(rows[0]);
-                const csv = '\uFEFF' + [headers.join(',')]
-                    .concat(rows.map((r) => headers.map((h) => `"${String(r[h] || '').replace(/"/g, '""')}"`).join(',')))
-                    .join('\r\n');
-                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-                const a = document.createElement('a');
-                a.href = URL.createObjectURL(blob);
-                a.download = `TTFL_BanQuyen_${stamp}.csv`;
-                a.click();
-                showToast('Đã xuất file CSV dự phòng!');
+                showToast('Thư viện Excel chưa tải xong, thử lại sau 2 giây.');
             }
         } catch (e) {
             showToast('Lỗi xuất Excel: ' + e.message);
@@ -780,6 +1436,8 @@
     }
 
     $('pwdInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+    $('dmPassword').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitDeleteCustomer(); });
+
     if (STATE.pwd) {
         loadData().then(() => {
             $('loginView').classList.add('hidden');
