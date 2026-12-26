@@ -277,7 +277,8 @@ module.exports = async (req, res) => {
                     await customers.updateOne(
                         { _id: customer._id },
                         {
-                            $set: { devices, updatedAt: nowDate },$inc: { launchCount: 1 }
+                            $set: { devices, updatedAt: nowDate },
+                            $inc: { launchCount: 1 }
                         }
                     );
 
@@ -316,7 +317,8 @@ module.exports = async (req, res) => {
                     $set: {
                         lastSyncAt: nowDate,
                         ...(machineName !== 'UNKNOWN_PC' ? { machineName } : {})
-                    },$inc: { launchCount: 1 }
+                    },
+                    $inc: { launchCount: 1 }
                 }
             );
 
@@ -380,7 +382,8 @@ module.exports = async (req, res) => {
             await customers.updateOne(
                 { _id: customer._id },
                 {
-                    $set: { devices, updatedAt: nowDate },$inc: { launchCount: 1 }
+                    $set: { devices, updatedAt: nowDate },
+                    $inc: { launchCount: 1 }
                 }
             );
 
@@ -489,11 +492,12 @@ module.exports = async (req, res) => {
         const writeRes = await customers.updateOne(
             {
                 _id: customer._id,
-                $expr: { $lt: [{$size: { $ifNull: ['$devices', []] } }, maxDevices] }
+                $expr: { $lt: [{ $size: { $ifNull: ['$devices', []] } }, maxDevices] }
             },
             {
                 $push: { devices: newDevice },
-                $set: { pendingOtp: null, updatedAt: nowDate },$inc: { launchCount: 1 }
+                $set: { pendingOtp: null, updatedAt: nowDate },
+                $inc: { launchCount: 1 }
             }
         );
 
