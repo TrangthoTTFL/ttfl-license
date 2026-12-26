@@ -1,4 +1,3 @@
-
 const crypto = require('crypto');
 const {
     ZALO_PHONE,
@@ -6,6 +5,7 @@ const {
     DAY_MS,
     getDb,
     parseJsonBody,
+    normalizeGmail,
     signTicket,
     hashOtp,
     sendOtpEmail
@@ -14,6 +14,7 @@ const {
 const OTP_TTL_MS = 5 * 60 * 1000;
 const OTP_COOLDOWN_MS = 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
+const TRIAL_OTP_DAILY_LIMIT = 3;
 
 module.exports = async (req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -37,144 +38,293 @@ module.exports = async (req, res) => {
         const db = await getDb();
         const customers = db.collection('customers');
         const usedTrials = db.collection('used_trials');
+        const trialOtps = db.collection('trial_otps');
         const now = Date.now();
         const nowDate = new Date(now);
 
         // ============================================================
-        // 1. CHẾ ĐỘ DÙNG THỬ MIỄN PHÍ (KHÓA CỨNG 1 LẦN / 1 MÁY THEO HWID)
+        // 1. DÙNG THỬ 7 NGÀY BẰNG @GMAIL.COM + OTP (KHÓA KÉP HWID & GMAIL)
         // ============================================================
         if (mode === 'trial') {
-            const existingTrial = await usedTrials.findOne({ hwid });
+            // Kiểm tra HWID trước để chặn máy đã hết hạn trial mà không tốn lượt gửi mail
+            const existingTrialByHwid = await usedTrials.findOne({ hwid });
+            if (existingTrialByHwid) {
+                const trialExpMs = new Date(existingTrialByHwid.expiresAt).getTime();
+                if (now < trialExpMs) {
+                    const daysLeft = Math.max(1, Math.ceil((trialExpMs - now) / DAY_MS));
+                    await usedTrials.updateOne(
+                        { _id: existingTrialByHwid._id },
+                        {
+                            $set: { lastSyncAt: nowDate, machineName },$inc: { launchCount: 1 }
+                        }
+                    );
+                    const ticket = signTicket({
+                        plan: 'trial',
+                        email: existingTrialByHwid.email || 'TRIAL',
+                        hwid,
+                        realExpirationMs: trialExpMs
+                    });
+                    return res.status(200).json({
+                        success: true,
+                        status: 'TRIAL_ACTIVE',
+                        trialDays: daysLeft,
+                        message: `Khôi phục phiên dùng thử của ${existingTrialByHwid.email} (còn ${daysLeft} ngày).`,
+                        ...ticket
+                    });
+                }
 
-            if (!existingTrial) {
-                const expiresAt = new Date(now + TRIAL_DAYS * DAY_MS);
-                await usedTrials.insertOne({
-                    hwid,
-                    machineName,
-                    startedAt: nowDate,
-                    expiresAt
-                });
-
-                const ticket = signTicket({
-                    plan: 'trial',
-                    email: 'TRIAL',
-                    hwid,
-                    realExpirationMs: expiresAt.getTime()
-                });
-
-                return res.status(200).json({
-                    success: true,
-                    status: 'TRIAL_ACTIVE',
-                    trialDays: TRIAL_DAYS,
-                    message: `Kích hoạt dùng thử ${TRIAL_DAYS} ngày thành công! Cần mua bản quyền liên hệ Zalo ${ZALO_PHONE}.`,
-                    ...ticket
-                });
-            }
-
-            const trialExpMs = new Date(existingTrial.expiresAt).getTime();
-            if (now < trialExpMs) {
-                // Khách cài lại Win hoặc mở lại khi vẫn còn hạn dùng thử -> cấp lại phần ngày còn dư
-                const daysLeft = Math.max(1, Math.ceil((trialExpMs - now) / DAY_MS));
-                const ticket = signTicket({
-                    plan: 'trial',
-                    email: 'TRIAL',
-                    hwid,
-                    realExpirationMs: trialExpMs
-                });
-
-                return res.status(200).json({
-                    success: true,
-                    status: 'TRIAL_ACTIVE',
-                    trialDays: daysLeft,
-                    message: `Khôi phục phiên dùng thử (còn ${daysLeft} ngày).`,
-                    ...ticket
+                return res.status(403).json({
+                    success: false,
+                    status: 'TRIAL_EXPIRED',
+                    zalo: ZALO_PHONE,
+                    message: `Máy tính này đã hết hạn dùng thử ${TRIAL_DAYS} ngày.\nNếu thấy phần mềm hữu ích, vui lòng liên hệ Zalo ${ZALO_PHONE} để mua bản quyền chính thức!`
                 });
             }
 
-            return res.status(403).json({
-                success: false,
-                status: 'TRIAL_EXPIRED',
-                zalo: ZALO_PHONE,
-                message: `Máy tính này đã hết hạn dùng thử ${TRIAL_DAYS} ngày.\nNếu thấy phần mềm hữu ích, vui lòng liên hệ Zalo ${ZALO_PHONE} để mua bản quyền chính thức!`
+            const canonicalEmail = normalizeGmail(email);
+            if (!canonicalEmail) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Vui lòng nhập đúng địa chỉ @gmail.com của bạn để nhận mã OTP dùng thử!'
+                });
+            }
+
+            // Nếu Gmail đã là khách trả tiền thì hướng dẫn kích hoạt chính thức
+            const paidCustomer = await customers.findOne({ email });
+            if (paidCustomer) {
+                return res.status(400).json({
+                    success: false,
+                    message: `Gmail "${email}" đã có bản quyền chính thức. Vui lòng bấm nút "Kích hoạt bản quyền" thay vì dùng thử!`
+                });
+            }
+
+            // Chặn cùng 1 Gmail (kể cả lách dấu chấm / dấu +) đi cày thử nhiều máy
+            const existingTrialByEmail = await usedTrials.findOne({ canonicalEmail });
+            if (existingTrialByEmail) {
+                return res.status(403).json({
+                    success: false,
+                    status: 'TRIAL_EMAIL_USED',
+                    zalo: ZALO_PHONE,
+                    message: `Gmail "${email}" đã từng kích hoạt dùng thử trên máy khác (${existingTrialByEmail.machineName || 'PC'}).\nVui lòng liên hệ Zalo ${ZALO_PHONE} để mua bản quyền chính thức!`
+                });
+            }
+
+            // Bước 1 của Dùng thử: Chưa có OTP -> Gửi mã 6 số về Gmail
+            if (!otp) {
+                const pending = await trialOtps.findOne({ hwid });
+                if (pending && pending.sentAt && (now - pending.sentAt) < OTP_COOLDOWN_MS) {
+                    const waitSec = Math.ceil((OTP_COOLDOWN_MS - (now - pending.sentAt)) / 1000);
+                    return res.status(200).json({
+                        success: false,
+                        status: 'REQUIRE_OTP',
+                        message: `Mã OTP dùng thử vừa được gửi tới ${pending.email}. Kiểm tra Hộp thư đến hoặc Spam (chờ ${waitSec}s để gửi lại).`
+                    });
+                }
+
+                let dailyCount = 0;
+                let dailyWindowStart = now;
+                if (pending && pending.dailyWindowStart && (now - pending.dailyWindowStart) < DAY_MS) {
+                    dailyCount = Number(pending.dailyCount) || 0;
+                    dailyWindowStart = pending.dailyWindowStart;
+                }
+
+                if (dailyCount >= TRIAL_OTP_DAILY_LIMIT) {
+                    return res.status(429).json({
+                        success: false,
+                        message: `Máy tính này đã yêu cầu gửi mã dùng thử quá ${TRIAL_OTP_DAILY_LIMIT} lần trong 24 giờ. Cần hỗ trợ liên hệ Zalo ${ZALO_PHONE}.`
+                    });
+                }
+
+                const otpCode = String(crypto.randomInt(100000, 1000000));
+                await sendOtpEmail(email, otpCode, machineName, true);
+
+                await trialOtps.updateOne(
+                    { hwid },
+                    {
+                        $set: {
+                            hwid,
+                            email,
+                            canonicalEmail,
+                            machineName,
+                            codeHash: hashOtp(`TRIAL:${canonicalEmail}`, otpCode),
+                            sentAt: now,
+                            expiresAt: now + OTP_TTL_MS,
+                            attempts: 0,
+                            dailyCount: dailyCount + 1,
+                            dailyWindowStart
+                        }
+                    },
+                    { upsert: true }
+                );
+
+                return res.status(200).json({
+                    success: false,
+                    status: 'REQUIRE_OTP',
+                    message: `Đã gửi mã xác thực dùng thử 6 số tới ${email}.\nVui lòng kiểm tra Hộp thư đến (kể cả mục Spam) và nhập mã!`
+                });
+            }
+
+            // Bước 2 của Dùng thử: Kiểm tra OTP 6 số & kích hoạt 7 ngày
+            const pending = await trialOtps.findOne({ hwid });
+            if (!pending || pending.canonicalEmail !== canonicalEmail) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Phiên OTP dùng thử không khớp với Gmail vừa nhập. Vui lòng bấm lấy mã lại!'
+                });
+            }
+
+            if (now > pending.expiresAt) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Mã OTP đã hết hạn (quá 5 phút). Vui lòng bấm "Gửi lại mã"!'
+                });
+            }
+
+            if (pending.codeHash !== hashOtp(`TRIAL:${canonicalEmail}`, otp)) {
+                const nextAttempts = (pending.attempts || 0) + 1;
+                if (nextAttempts >= OTP_MAX_ATTEMPTS) {
+                    await trialOtps.updateOne({ hwid }, { $set: { expiresAt: 0 } });
+                    return res.status(400).json({
+                        success: false,
+                        message: 'Nhập sai OTP quá 5 lần. Mã đã bị hủy, vui lòng bấm "Gửi lại mã"!'
+                    });
+                }
+                await trialOtps.updateOne({ hwid }, { $set: { attempts: nextAttempts } });
+                return res.status(400).json({
+                    success: false,
+                    message: `Mã OTP không đúng (còn ${OTP_MAX_ATTEMPTS - nextAttempts} lần thử).`
+                });
+            }
+
+            const expiresAt = new Date(now + TRIAL_DAYS * DAY_MS);
+            await usedTrials.insertOne({
+                hwid,
+                email,
+                canonicalEmail,
+                machineName,
+                startedAt: nowDate,
+                expiresAt,
+                lastSyncAt: nowDate,
+                launchCount: 1
+            });
+            await trialOtps.deleteOne({ hwid }).catch(() => {});
+
+            const ticket = signTicket({
+                plan: 'trial',
+                email,
+                hwid,
+                realExpirationMs: expiresAt.getTime()
+            });
+
+            return res.status(200).json({
+                success: true,
+                status: 'TRIAL_ACTIVE',
+                trialDays: TRIAL_DAYS,
+                message: `Kích hoạt dùng thử ${TRIAL_DAYS} ngày thành công!\nNếu thấy hữu ích, vui lòng liên hệ Zalo ${ZALO_PHONE} để mua bản quyền.`,
+                ...ticket
             });
         }
 
         // ============================================================
-        // 2. CHẾ ĐỘ GIA HẠN NGẦM VÉ OFFLINE 10 NGÀY
+        // 2. GIA HẠN NGẦM VÉ OFFLINE 10 NGÀY + CỘNG SỐ LẦN MỞ TỪNG MÁY
         // ============================================================
         if (mode === 'renew') {
-            if (!email || email === 'trial') {
-                const trial = await usedTrials.findOne({ hwid });
-                if (!trial || now > new Date(trial.expiresAt).getTime()) {
-                    return res.status(403).json({
-                        success: false,
-                        revoked: true,
-                        status: 'TRIAL_EXPIRED',
-                        message: `Hết hạn dùng thử ${TRIAL_DAYS} ngày. Liên hệ Zalo ${ZALO_PHONE} để mua bản quyền!`
+            // Ưu tiên kiểm tra danh sách khách chính thức trước (để khách vừa nâng cấp từ Trial tự lên Pro ngay!)
+            if (email && email !== 'trial') {
+                const customer = await customers.findOne({ email });
+                if (customer) {
+                    if (customer.isRevoked === true) {
+                        return res.status(403).json({
+                            success: false,
+                            revoked: true,
+                            message: `Tài khoản bản quyền đã bị tạm khóa. Liên hệ Zalo ${ZALO_PHONE}.`
+                        });
+                    }
+
+                    const realExpMs = customer.expiresAt ? new Date(customer.expiresAt).getTime() : null;
+                    if (realExpMs !== null && now > realExpMs) {
+                        return res.status(403).json({
+                            success: false,
+                            revoked: true,
+                            status: 'EXPIRED',
+                            message: `Bản quyền của bạn đã hết hạn. Vui lòng liên hệ Zalo ${ZALO_PHONE} để gia hạn!`
+                        });
+                    }
+
+                    const devices = Array.isArray(customer.devices) ? customer.devices : [];
+                    const idx = devices.findIndex((d) => String(d.hwid || '').toUpperCase() === hwid);
+                    if (idx === -1) {
+                        return res.status(403).json({
+                            success: false,
+                            revoked: true,
+                            message: `Máy tính này đã bị gỡ khỏi danh sách thiết bị của ${email}.`
+                        });
+                    }
+
+                    devices[idx].lastSyncAt = nowDate;
+                    devices[idx].launchCount = (Number(devices[idx].launchCount) || 0) + 1;
+                    if (machineName && machineName !== 'UNKNOWN_PC') {
+                        devices[idx].machineName = machineName;
+                    }
+
+                    await customers.updateOne(
+                        { _id: customer._id },
+                        {
+                            $set: { devices, updatedAt: nowDate },$inc: { launchCount: 1 }
+                        }
+                    );
+
+                    const ticket = signTicket({
+                        plan: realExpMs === null ? 'lifetime' : 'pro',
+                        email,
+                        hwid,
+                        realExpirationMs: realExpMs
                     });
+                    return res.status(200).json({ success: true, ...ticket });
                 }
-                const ticket = signTicket({
-                    plan: 'trial',
-                    email: 'TRIAL',
-                    hwid,
-                    realExpirationMs: new Date(trial.expiresAt).getTime()
-                });
-                return res.status(200).json({ success: true, ...ticket });
             }
 
-            const customer = await customers.findOne({ email });
-            if (!customer || customer.isRevoked === true) {
+            // Nếu chưa nằm trong danh sách trả tiền -> kiểm tra phiên Dùng thử theo HWID
+            const trial = await usedTrials.findOne({ hwid });
+            if (!trial) {
                 return res.status(403).json({
                     success: false,
                     revoked: true,
-                    message: `Tài khoản bản quyền không tồn tại hoặc đã bị khóa. Liên hệ Zalo ${ZALO_PHONE}.`
+                    message: `Không tìm thấy thông tin bản quyền hoặc dùng thử. Liên hệ Zalo ${ZALO_PHONE}.`
                 });
             }
 
-            const realExpMs = customer.expiresAt ? new Date(customer.expiresAt).getTime() : null;
-            if (realExpMs !== null && now > realExpMs) {
+            const trialExpMs = new Date(trial.expiresAt).getTime();
+            if (now > trialExpMs) {
                 return res.status(403).json({
                     success: false,
                     revoked: true,
-                    status: 'EXPIRED',
-                    message: `Bản quyền của bạn đã hết hạn. Vui lòng liên hệ Zalo ${ZALO_PHONE} để gia hạn!`
+                    status: 'TRIAL_EXPIRED',
+                    message: `Hết hạn dùng thử ${TRIAL_DAYS} ngày. Liên hệ Zalo ${ZALO_PHONE} để mua bản quyền!`
                 });
             }
 
-            const devices = Array.isArray(customer.devices) ? customer.devices : [];
-            const idx = devices.findIndex((d) => String(d.hwid || '').toUpperCase() === hwid);
-            if (idx === -1) {
-                return res.status(403).json({
-                    success: false,
-                    revoked: true,
-                    message: `Máy tính này đã bị gỡ khỏi danh sách thiết bị của ${email}.`
-                });
-            }
-
-            devices[idx].lastSyncAt = nowDate;
-            if (machineName && machineName !== 'UNKNOWN_PC') {
-                devices[idx].machineName = machineName;
-            }
-
-            await customers.updateOne(
-                { _id: customer._id },
+            await usedTrials.updateOne(
+                { _id: trial._id },
                 {
-                    $set: { devices, updatedAt: nowDate },
-                    $inc: { launchCount: 1 }
+                    $set: {
+                        lastSyncAt: nowDate,
+                        ...(machineName !== 'UNKNOWN_PC' ? { machineName } : {})
+                    },$inc: { launchCount: 1 }
                 }
             );
 
             const ticket = signTicket({
-                plan: realExpMs === null ? 'lifetime' : 'pro',
-                email,
+                plan: 'trial',
+                email: trial.email || 'TRIAL',
                 hwid,
-                realExpirationMs: realExpMs
+                realExpirationMs: trialExpMs
             });
             return res.status(200).json({ success: true, ...ticket });
         }
 
         // ============================================================
-        // 3. CHẾ ĐỘ KÍCH HOẠT BẢN QUYỀN CHÍNH THỨC (GMAIL + OTP, TỐI ĐA 2 MÁY)
+        // 3. KÍCH HOẠT BẢN QUYỀN CHÍNH THỨC (GMAIL + OTP, TỐI ĐA 2 MÁY)
         // ============================================================
         if (!email || !email.includes('@') || !email.includes('.')) {
             return res.status(400).json({ success: false, message: 'Vui lòng nhập địa chỉ Gmail hợp lệ!' });
@@ -212,16 +362,16 @@ module.exports = async (req, res) => {
         const devices = Array.isArray(customer.devices) ? customer.devices : [];
         const existingIdx = devices.findIndex((d) => String(d.hwid || '').toUpperCase() === hwid);
 
-        // Trường hợp A: Máy đã từng kích hoạt trước đó -> cấp lại vé ngay, không cần hỏi OTP
+        // Máy đã từng kích hoạt -> cấp vé ngay không cần hỏi lại OTP
         if (existingIdx !== -1) {
             devices[existingIdx].lastSyncAt = nowDate;
+            devices[existingIdx].launchCount = (Number(devices[existingIdx].launchCount) || 0) + 1;
             devices[existingIdx].machineName = machineName;
 
             await customers.updateOne(
                 { _id: customer._id },
                 {
-                    $set: { devices, updatedAt: nowDate },
-                    $inc: { launchCount: 1 }
+                    $set: { devices, updatedAt: nowDate },$inc: { launchCount: 1 }
                 }
             );
 
@@ -234,7 +384,6 @@ module.exports = async (req, res) => {
             return res.status(200).json({ success: true, ...ticket });
         }
 
-        // Trường hợp B: Máy mới nhưng đã đủ 2/2 slot -> báo tên 2 máy đang dùng + Zalo
         if (devices.length >= maxDevices) {
             const names = devices.map((d) => d.machineName || 'PC');
             return res.status(403).json({
@@ -246,7 +395,6 @@ module.exports = async (req, res) => {
             });
         }
 
-        // Trường hợp C1: Máy mới & còn slot -> Gửi mã OTP 6 số về Gmail
         if (!otp) {
             const pending = customer.pendingOtp;
             if (pending && pending.hwid === hwid && pending.sentAt && (now - pending.sentAt) < OTP_COOLDOWN_MS) {
@@ -254,12 +402,12 @@ module.exports = async (req, res) => {
                 return res.status(200).json({
                     success: false,
                     status: 'REQUIRE_OTP',
-                    message: `Mã OTP vừa được gửi tới ${email}. Kiểm tra hộp thư hoặc mục Spam (chờ ${waitSec}s để gửi lại).`
+                    message: `Mã OTP vừa được gửi tới ${email}. Kiểm tra Hộp thư đến hoặc Spam (chờ ${waitSec}s để gửi lại).`
                 });
             }
 
             const otpCode = String(crypto.randomInt(100000, 1000000));
-            await sendOtpEmail(email, otpCode, machineName);
+            await sendOtpEmail(email, otpCode, machineName, false);
 
             await customers.updateOne(
                 { _id: customer._id },
@@ -285,7 +433,6 @@ module.exports = async (req, res) => {
             });
         }
 
-        // Trường hợp C2: Kiểm tra OTP 6 số & chốt slot máy mới
         const pending = customer.pendingOtp;
         if (!pending || pending.hwid !== hwid) {
             return res.status(400).json({
@@ -326,18 +473,18 @@ module.exports = async (req, res) => {
             hwid,
             machineName,
             activatedAt: nowDate,
-            lastSyncAt: nowDate
+            lastSyncAt: nowDate,
+            launchCount: 1
         };
 
         const writeRes = await customers.updateOne(
             {
                 _id: customer._id,
-                $expr: { $lt: [{ $size: { $ifNull: ['$devices', []] } }, maxDevices] }
+                $expr: { $lt: [{$size: { $ifNull: ['$devices', []] } }, maxDevices] }
             },
             {
                 $push: { devices: newDevice },
-                $set: { pendingOtp: null, updatedAt: nowDate },
-                $inc: { launchCount: 1 }
+                $set: { pendingOtp: null, updatedAt: nowDate },$inc: { launchCount: 1 }
             }
         );
 
