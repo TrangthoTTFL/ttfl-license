@@ -3,8 +3,13 @@ const {
     ZALO_PHONE,
     DAY_MS,
     getDb,
-    getDynamicTrialDays,
+    getSystemConfig,
     parseJsonBody,
+    extractClientGeo,
+    sanitizeCommandStats,
+    mergeCommandStats,
+    resolveEffectiveOfflineDays,
+    sendTelegramAlert,
     normalizeGmail,
     signTicket,
     hashOtp,
@@ -15,6 +20,111 @@ const OTP_TTL_MS = 5 * 60 * 1000;
 const OTP_COOLDOWN_MS = 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
 const TRIAL_OTP_DAILY_LIMIT = 3;
+const MAX_VIOLATION_LOGS = 20;
+
+// Kiểm tra máy khác cùng Gmail còn phiên mở trong cửa sổ 30 phút (bỏ qua máy đã logout sạch)
+function inspectConcurrency(customer, devices, currentHwid, currentMachineName, geo, now, windowMs) {
+    const activeOthers = [];
+    for (const d of devices) {
+        const dHwid = String(d.hwid || '').toUpperCase();
+        if (!dHwid || dHwid === currentHwid) continue;
+        if (d.sessionActive === false) continue;
+
+        const lastSeenRaw = d.lastHeartbeatAt || d.lastSyncAt;
+        if (!lastSeenRaw) continue;
+        const lastSeenMs = new Date(lastSeenRaw).getTime();
+        if (!Number.isNaN(lastSeenMs) && (now - lastSeenMs) <= windowMs) {
+            activeOthers.push({
+                hwid: dHwid,
+                machineName: d.machineName || 'PC',
+                ip: d.lastIp || '',
+                location: d.lastCity || '',
+                lastSeenAt: new Date(lastSeenMs)
+            });
+        }
+    }
+
+    if (activeOthers.length === 0) {
+        return { isConcurrent: false, isLevel2: customer.blockConcurrent === true };
+    }
+
+    const isLevel2 = customer.blockConcurrent === true;
+    const differentIp = Boolean(geo.ip && activeOthers.some((x) => x.ip && x.ip !== geo.ip));
+    const actionTag = isLevel2 ? 'BLOCK_L2' : 'WARN_L1';
+    const lastViolationMs = customer.lastViolationAt ? new Date(customer.lastViolationAt).getTime() : 0;
+    const prevAction = customer.lastViolationAction || '';
+
+    const shouldIncrement = !lastViolationMs
+        || (now - lastViolationMs) >= windowMs
+        || (isLevel2 && prevAction !== 'BLOCK_L2');
+
+    const formatMachine = (name, loc) => (loc ? `${name} (${loc})` : name);
+    const otherLabels = activeOthers.map((x) => formatMachine(x.machineName, x.location));
+    const involvedNames = [formatMachine(currentMachineName || 'PC', geo.location), ...otherLabels];
+    const involvedDevices = [
+        { hwid: currentHwid, machineName: currentMachineName || 'PC', ip: geo.ip, location: geo.location },
+        ...activeOthers.map((x) => ({ hwid: x.hwid, machineName: x.machineName, ip: x.ip, location: x.location }))
+    ];
+
+    const existingLogs = Array.isArray(customer.recentViolations) ? customer.recentViolations.slice() : [];
+    let nextCount = Number(customer.concurrentViolationCount) || 0;
+
+    if (shouldIncrement) {
+        nextCount += 1;
+        existingLogs.push({
+            at: new Date(now),
+            level: isLevel2 ? 2 : 1,
+            action: actionTag,
+            differentIp,
+            triggerHwid: currentHwid,
+            triggerMachine: currentMachineName || 'PC',
+            triggerIp: geo.ip,
+            triggerLocation: geo.location,
+            otherMachines: otherLabels,
+            devices: involvedNames
+        });
+    } else if (existingLogs.length > 0) {
+        existingLogs[existingLogs.length - 1].lastSeenAt = new Date(now);
+        if (differentIp) existingLogs[existingLogs.length - 1].differentIp = true;
+    }
+
+    const trimmedLogs = existingLogs.slice(-MAX_VIOLATION_LOGS);
+
+    // Nấc 2 (Cảnh cáo trực diện trên AutoCAD): tái phạm >= 3 lần HOẶC >= 2 lần khác IP/Tỉnh
+    const showWarningPopup = !isLevel2 && (nextCount >= 3 || (differentIp && nextCount >= 2));
+
+    return {
+        isConcurrent: true,
+        isLevel2,
+        differentIp,
+        shouldIncrement,
+        nextCount,
+        showWarningPopup,
+        otherMachines: otherLabels,
+        violationPatch: {
+            violationLevel: isLevel2 ? 2 : Math.max(Number(customer.violationLevel) || 0, 1),
+            concurrentViolationCount: nextCount,
+            hasDifferentIpViolation: Boolean(customer.hasDifferentIpViolation || differentIp),
+            lastViolationAt: new Date(now),
+            lastViolationAction: actionTag,
+            lastViolationDifferentIp: differentIp,
+            lastViolationDevices: involvedDevices,
+            recentViolations: trimmedLogs
+        }
+    };
+}
+
+function applyDeviceTelemetry(dev, { machineName, cadVersion, pluginVersion, geo, nowDate, setActive }) {
+    if (machineName && machineName !== 'UNKNOWN_PC') dev.machineName = machineName;
+    if (cadVersion) dev.cadVersion = cadVersion;
+    if (pluginVersion) dev.pluginVersion = pluginVersion;
+    if (geo.ip) dev.lastIp = geo.ip;
+    if (geo.location) dev.lastCity = geo.location;
+    if (setActive) {
+        dev.sessionActive = true;
+        dev.lastHeartbeatAt = nowDate;
+    }
+}
 
 module.exports = async (req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -30,17 +140,227 @@ module.exports = async (req, res) => {
         const hwid = String(body.hwid || '').trim().toUpperCase();
         const machineName = String(body.machineName || 'UNKNOWN_PC').trim().slice(0, 64);
         const otp = String(body.otp || '').trim();
+        const cadVersion = String(body.cadVersion || '').trim().slice(0, 24);
+        const pluginVersion = String(body.pluginVersion || '').trim().slice(0, 24);
+        const cmdStats = sanitizeCommandStats(body.commandStats);
+        const geo = extractClientGeo(req);
 
         if (!hwid) {
             return res.status(400).json({ success: false, message: 'Thiếu mã phần cứng (HWID).' });
         }
 
         const db = await getDb();
+        const config = await getSystemConfig(db);
+        const windowMs = config.concurrentWindowMinutes * 60 * 1000;
+
         const customers = db.collection('customers');
         const usedTrials = db.collection('used_trials');
         const trialOtps = db.collection('trial_otps');
+        const bannedHwids = db.collection('banned_hwids');
         const now = Date.now();
         const nowDate = new Date(now);
+
+        // ============================================================
+        // 0A. LOGOUT KHI ĐÓNG AUTOCAD — GIẢI PHÓNG PHIÊN + GOM THỐNG KÊ LỆNH
+        // ============================================================
+        if (mode === 'logout') {
+            if (email && email !== 'trial') {
+                const customer = await customers.findOne({ email });
+                if (customer) {
+                    const devices = Array.isArray(customer.devices) ? customer.devices : [];
+                    const idx = devices.findIndex((d) => String(d.hwid || '').toUpperCase() === hwid);
+                    if (idx !== -1) {
+                        devices[idx].sessionActive = false;
+                        devices[idx].lastHeartbeatAt = null;
+                        devices[idx].lastLogoutAt = nowDate;
+                        if (cadVersion) devices[idx].cadVersion = cadVersion;
+                        if (pluginVersion) devices[idx].pluginVersion = pluginVersion;
+                        if (geo.ip) devices[idx].lastIp = geo.ip;
+                        if (geo.location) devices[idx].lastCity = geo.location;
+
+                        const setDoc = { devices, updatedAt: nowDate };
+                        if (cmdStats) {
+                            setDoc.commandStats = mergeCommandStats(customer.commandStats, cmdStats);
+                        }
+                        await customers.updateOne({ _id: customer._id }, { $set: setDoc });
+                    }
+                    return res.status(200).json({ success: true, status: 'LOGGED_OUT' });
+                }
+            }
+
+            const trial = await usedTrials.findOne({ hwid });
+            if (trial) {
+                const setDoc = { sessionActive: false, lastHeartbeatAt: null, lastLogoutAt: nowDate };
+                if (cmdStats) setDoc.commandStats = mergeCommandStats(trial.commandStats, cmdStats);
+                await usedTrials.updateOne({ _id: trial._id }, { $set: setDoc });
+            }
+            return res.status(200).json({ success: true, status: 'LOGGED_OUT' });
+        }
+
+        // ============================================================
+        // 0B. KIỂM TRA BLACKLIST HWID (NẤC 4 — CẤM PHẦN CỨNG VĨNH VIỄN)
+        // ============================================================
+        const banned = await bannedHwids.findOne({ hwid });
+        if (banned) {
+            return res.status(403).json({
+                success: false,
+                revoked: true,
+                status: 'HWID_BANNED',
+                zalo: ZALO_PHONE,
+                message: `Thiết bị này đã bị cấm sử dụng phần mềm TTFL${banned.reason ? ' (' + banned.reason + ')' : ''}.\nMọi thắc mắc vui lòng liên hệ Zalo ${ZALO_PHONE}.`
+            });
+        }
+
+        // ============================================================
+        // 0C. HEARTBEAT PING (10 PHÚT/LẦN) — PHÁT HIỆN SONG SONG & TELEMETRY
+        // ============================================================
+        if (mode === 'heartbeat') {
+            if (email && email !== 'trial') {
+                const customer = await customers.findOne({ email });
+                if (customer) {
+                    if (customer.isRevoked === true) {
+                        return res.status(403).json({
+                            success: false,
+                            revoked: true,
+                            message: `Tài khoản bản quyền đã bị tạm khóa. Liên hệ Zalo ${ZALO_PHONE}.`
+                        });
+                    }
+
+                    const realExpMs = customer.expiresAt ? new Date(customer.expiresAt).getTime() : null;
+                    if (realExpMs !== null && now > realExpMs) {
+                        return res.status(403).json({
+                            success: false,
+                            revoked: true,
+                            status: 'EXPIRED',
+                            message: `Bản quyền của bạn đã hết hạn. Liên hệ Zalo ${ZALO_PHONE} để gia hạn!`
+                        });
+                    }
+
+                    const devices = Array.isArray(customer.devices) ? customer.devices : [];
+                    const idx = devices.findIndex((d) => String(d.hwid || '').toUpperCase() === hwid);
+                    if (idx === -1) {
+                        return res.status(403).json({
+                            success: false,
+                            revoked: true,
+                            message: `Máy tính này đã bị gỡ khỏi tài khoản ${email}.`
+                        });
+                    }
+
+                    const currentName = (machineName && machineName !== 'UNKNOWN_PC')
+                        ? machineName
+                        : (devices[idx].machineName || 'PC');
+
+                    const check = inspectConcurrency(customer, devices, hwid, currentName, geo, now, windowMs);
+
+                    if (check.isConcurrent && check.isLevel2) {
+                        const patch = { ...check.violationPatch, updatedAt: nowDate };
+                        if (cmdStats) patch.commandStats = mergeCommandStats(customer.commandStats, cmdStats);
+                        await customers.updateOne({ _id: customer._id }, { $set: patch });
+
+                        if (check.shouldIncrement) {
+                            await sendTelegramAlert(
+                                `[TTFL CHẶN MỨC 2] ${email}\n` +
+                                `• Máy bị chặn: ${currentName} (${geo.location || geo.ip || 'N/A'})\n` +
+                                `• Máy đang chạy: ${check.otherMachines.join(', ')}\n` +
+                                `• Tổng vi phạm: ${check.nextCount} lần${check.differentIp ? ' [KHÁC IP]' : ''}`
+                            );
+                        }
+
+                        return res.status(403).json({
+                            success: false,
+                            revoked: false,
+                            concurrentBlocked: true,
+                            status: 'CONCURRENT_BLOCKED',
+                            violationLevel: 2,
+                            otherDevices: check.otherMachines,
+                            zalo: ZALO_PHONE,
+                            message: `Tài khoản đang được sử dụng trên máy khác (${check.otherMachines.join(', ')}) trong khung ${config.concurrentWindowMinutes} phút.\nVui lòng tắt AutoCAD ở máy kia hoặc liên hệ Zalo ${ZALO_PHONE}!`
+                        });
+                    }
+
+                    applyDeviceTelemetry(devices[idx], {
+                        machineName,
+                        cadVersion,
+                        pluginVersion,
+                        geo,
+                        nowDate,
+                        setActive: true
+                    });
+
+                    const setPayload = { devices, updatedAt: nowDate };
+                    if (cmdStats) setPayload.commandStats = mergeCommandStats(customer.commandStats, cmdStats);
+                    if (check.isConcurrent && check.violationPatch) {
+                        Object.assign(setPayload, check.violationPatch);
+                    }
+
+                    await customers.updateOne({ _id: customer._id }, { $set: setPayload });
+
+                    if (check.isConcurrent && check.shouldIncrement) {
+                        await sendTelegramAlert(
+                            `[TTFL CẢNH BÁO MỨC 1] ${email}\n` +
+                            `• Máy mới: ${currentName} (${geo.location || geo.ip || 'N/A'})\n` +
+                            `• Máy trùng: ${check.otherMachines.join(', ')}\n` +
+                            `• Tổng vi phạm: ${check.nextCount} lần${check.differentIp ? ' [KHÁC IP/TỈNH]' : ''}`
+                        );
+                    }
+
+                    const warnMsg = check.showWarningPopup
+                        ? `CẢNH BÁO BẢN QUYỀN TTFL:\nPhát hiện tài khoản đang mở cùng lúc trên máy khác (${check.otherMachines.join(', ')}).\nHệ thống đã ghi nhận lần thứ ${check.nextCount}. Vui lòng không chia sẻ tài khoản để tránh bị khóa tự động!`
+                        : '';
+
+                    return res.status(200).json({
+                        success: true,
+                        status: check.isConcurrent ? 'CONCURRENT_WARN' : 'OK',
+                        concurrentWarning: check.isConcurrent,
+                        showWarningPopup: Boolean(check.showWarningPopup),
+                        violationLevel: check.isConcurrent ? 1 : 0,
+                        otherDevices: check.otherMachines || [],
+                        message: warnMsg,
+                        windowMinutes: config.concurrentWindowMinutes,
+                        serverTime: now
+                    });
+                }
+            }
+
+            // Heartbeat cho máy đang dùng thử
+            const trial = await usedTrials.findOne({ hwid });
+            if (!trial) {
+                return res.status(403).json({
+                    success: false,
+                    revoked: true,
+                    message: `Không tìm thấy thông tin bản quyền. Liên hệ Zalo ${ZALO_PHONE}.`
+                });
+            }
+            if (trial.isRevoked === true) {
+                return res.status(403).json({
+                    success: false,
+                    revoked: true,
+                    status: 'TRIAL_REVOKED',
+                    message: `Phiên dùng thử trên máy này đã bị tạm khóa. Liên hệ Zalo ${ZALO_PHONE}.`
+                });
+            }
+            if (now > new Date(trial.expiresAt).getTime()) {
+                return res.status(403).json({
+                    success: false,
+                    revoked: true,
+                    status: 'TRIAL_EXPIRED',
+                    message: `Đã hết hạn dùng thử. Liên hệ Zalo ${ZALO_PHONE} để mua bản quyền!`
+                });
+            }
+
+            const trialSet = {
+                sessionActive: true,
+                lastHeartbeatAt: nowDate,
+                ...(cadVersion ? { cadVersion } : {}),
+                ...(pluginVersion ? { pluginVersion } : {}),
+                ...(geo.ip ? { lastIp: geo.ip } : {}),
+                ...(geo.location ? { lastCity: geo.location } : {})
+            };
+            if (cmdStats) trialSet.commandStats = mergeCommandStats(trial.commandStats, cmdStats);
+
+            await usedTrials.updateOne({ _id: trial._id }, { $set: trialSet });
+            return res.status(200).json({ success: true, status: 'TRIAL_OK', serverTime: now });
+        }
 
         // ============================================================
         // 1. DÙNG THỬ BẰNG @GMAIL.COM + OTP (KHÓA KÉP HWID & GMAIL)
@@ -48,13 +368,31 @@ module.exports = async (req, res) => {
         if (mode === 'trial') {
             const existingTrialByHwid = await usedTrials.findOne({ hwid });
             if (existingTrialByHwid) {
+                if (existingTrialByHwid.isRevoked === true) {
+                    return res.status(403).json({
+                        success: false,
+                        status: 'TRIAL_REVOKED',
+                        zalo: ZALO_PHONE,
+                        message: `Phiên dùng thử trên máy tính này đã bị khóa.\nVui lòng liên hệ Zalo ${ZALO_PHONE} để được hỗ trợ!`
+                    });
+                }
+
                 const trialExpMs = new Date(existingTrialByHwid.expiresAt).getTime();
                 if (now < trialExpMs) {
                     const daysLeft = Math.max(1, Math.ceil((trialExpMs - now) / DAY_MS));
                     await usedTrials.updateOne(
                         { _id: existingTrialByHwid._id },
                         {
-                            $set: { lastSyncAt: nowDate, machineName },
+                            $set: {
+                                sessionActive: true,
+                                lastSyncAt: nowDate,
+                                lastHeartbeatAt: nowDate,
+                                machineName,
+                                ...(cadVersion ? { cadVersion } : {}),
+                                ...(pluginVersion ? { pluginVersion } : {}),
+                                ...(geo.ip ? { lastIp: geo.ip } : {}),
+                                ...(geo.location ? { lastCity: geo.location } : {})
+                            },
                             $inc: { launchCount: 1 }
                         }
                     );
@@ -62,7 +400,8 @@ module.exports = async (req, res) => {
                         plan: 'trial',
                         email: existingTrialByHwid.email || 'TRIAL',
                         hwid,
-                        realExpirationMs: trialExpMs
+                        realExpirationMs: trialExpMs,
+                        offlineDays: config.offlineDays
                     });
                     return res.status(200).json({
                         success: true,
@@ -81,7 +420,7 @@ module.exports = async (req, res) => {
                 });
             }
 
-            const currentTrialDays = await getDynamicTrialDays(db);
+            const currentTrialDays = config.trialDays;
             if (currentTrialDays <= 0) {
                 return res.status(403).json({
                     success: false,
@@ -117,7 +456,6 @@ module.exports = async (req, res) => {
                 });
             }
 
-            // Bước 1: Gửi mã OTP 6 số
             if (!otp) {
                 const pending = await trialOtps.findOne({ hwid });
                 if (pending && pending.sentAt && (now - pending.sentAt) < OTP_COOLDOWN_MS) {
@@ -172,7 +510,6 @@ module.exports = async (req, res) => {
                 });
             }
 
-            // Bước 2: Xác thực OTP & cấp vé dùng thử theo số ngày cấu hình trên App Admin
             const pending = await trialOtps.findOne({ hwid });
             if (!pending || pending.canonicalEmail !== canonicalEmail) {
                 return res.status(400).json({
@@ -210,18 +547,35 @@ module.exports = async (req, res) => {
                 email,
                 canonicalEmail,
                 machineName,
+                cadVersion,
+                pluginVersion,
+                lastIp: geo.ip,
+                lastCity: geo.location,
+                commandStats: {},
+                note: '',
+                isRevoked: false,
+                sessionActive: true,
                 startedAt: nowDate,
                 expiresAt,
                 lastSyncAt: nowDate,
+                lastHeartbeatAt: nowDate,
                 launchCount: 1
             });
             await trialOtps.deleteOne({ hwid }).catch(() => {});
+
+            await sendTelegramAlert(
+                `[TTFL DÙNG THỬ MỚI] ${email}\n` +
+                `• Máy: ${machineName} (${geo.location || geo.ip || 'N/A'})\n` +
+                `• Môi trường: CAD ${cadVersion || '?'} • TTFL ${pluginVersion || '?'}\n` +
+                `• Hạn thử: ${currentTrialDays} ngày`
+            );
 
             const ticket = signTicket({
                 plan: 'trial',
                 email,
                 hwid,
-                realExpirationMs: expiresAt.getTime()
+                realExpirationMs: expiresAt.getTime(),
+                offlineDays: config.offlineDays
             });
 
             return res.status(200).json({
@@ -234,7 +588,7 @@ module.exports = async (req, res) => {
         }
 
         // ============================================================
-        // 2. GIA HẠN NGẦM VÉ OFFLINE 10 NGÀY + CỘNG SỐ LẦN MỞ TỪNG MÁY
+        // 2. GIA HẠN NGẦM VÉ OFFLINE + KIỂM TRA SONG SONG + TELEMETRY
         // ============================================================
         if (mode === 'renew') {
             if (email && email !== 'trial') {
@@ -268,27 +622,76 @@ module.exports = async (req, res) => {
                         });
                     }
 
+                    const currentName = (machineName && machineName !== 'UNKNOWN_PC')
+                        ? machineName
+                        : (devices[idx].machineName || 'PC');
+                    const check = inspectConcurrency(customer, devices, hwid, currentName, geo, now, windowMs);
+
+                    if (check.isConcurrent && check.isLevel2) {
+                        await customers.updateOne(
+                            { _id: customer._id },
+                            { $set: { ...check.violationPatch, updatedAt: nowDate } }
+                        );
+                        return res.status(403).json({
+                            success: false,
+                            revoked: false,
+                            concurrentBlocked: true,
+                            status: 'CONCURRENT_BLOCKED',
+                            violationLevel: 2,
+                            otherDevices: check.otherMachines,
+                            zalo: ZALO_PHONE,
+                            message: `Tài khoản đang hoạt động trên máy khác (${check.otherMachines.join(', ')}) trong khung ${config.concurrentWindowMinutes} phút.\nVui lòng tắt AutoCAD ở máy kia hoặc liên hệ Zalo ${ZALO_PHONE}!`
+                        });
+                    }
+
                     devices[idx].lastSyncAt = nowDate;
                     devices[idx].launchCount = (Number(devices[idx].launchCount) || 0) + 1;
-                    if (machineName && machineName !== 'UNKNOWN_PC') {
-                        devices[idx].machineName = machineName;
+                    applyDeviceTelemetry(devices[idx], {
+                        machineName,
+                        cadVersion,
+                        pluginVersion,
+                        geo,
+                        nowDate,
+                        setActive: true
+                    });
+
+                    const setPayload = { devices, updatedAt: nowDate };
+                    if (cmdStats) setPayload.commandStats = mergeCommandStats(customer.commandStats, cmdStats);
+                    if (check.isConcurrent && check.violationPatch) {
+                        Object.assign(setPayload, check.violationPatch);
                     }
 
                     await customers.updateOne(
                         { _id: customer._id },
                         {
-                            $set: { devices, updatedAt: nowDate },
+                            $set: setPayload,
                             $inc: { launchCount: 1 }
                         }
                     );
 
+                    const effectiveOfflineDays = resolveEffectiveOfflineDays(customer, config.offlineDays);
                     const ticket = signTicket({
                         plan: realExpMs === null ? 'lifetime' : 'pro',
                         email,
                         hwid,
-                        realExpirationMs: realExpMs
+                        realExpirationMs: realExpMs,
+                        offlineDays: effectiveOfflineDays
                     });
-                    return res.status(200).json({ success: true, ...ticket });
+
+                    const warnMsg = check.showWarningPopup
+                        ? `CẢNH BÁO BẢN QUYỀN TTFL:\nPhát hiện tài khoản đang mở cùng lúc trên máy khác (${check.otherMachines.join(', ')}).\nHệ thống đã ghi nhận lần thứ ${check.nextCount}. Vui lòng không chia sẻ tài khoản!`
+                        : '';
+
+                    return res.status(200).json({
+                        success: true,
+                        concurrentWarning: check.isConcurrent,
+                        showWarningPopup: Boolean(check.showWarningPopup),
+                        violationLevel: check.isConcurrent ? 1 : 0,
+                        otherDevices: check.otherMachines || [],
+                        message: warnMsg,
+                        serverTime: now,
+                        ...ticket
+                    });
                 }
             }
 
@@ -298,6 +701,15 @@ module.exports = async (req, res) => {
                     success: false,
                     revoked: true,
                     message: `Không tìm thấy thông tin bản quyền hoặc dùng thử. Liên hệ Zalo ${ZALO_PHONE}.`
+                });
+            }
+
+            if (trial.isRevoked === true) {
+                return res.status(403).json({
+                    success: false,
+                    revoked: true,
+                    status: 'TRIAL_REVOKED',
+                    message: `Phiên dùng thử trên máy này đã bị tạm khóa. Liên hệ Zalo ${ZALO_PHONE}.`
                 });
             }
 
@@ -311,28 +723,35 @@ module.exports = async (req, res) => {
                 });
             }
 
+            const trialSet = {
+                sessionActive: true,
+                lastSyncAt: nowDate,
+                lastHeartbeatAt: nowDate,
+                ...(machineName !== 'UNKNOWN_PC' ? { machineName } : {}),
+                ...(cadVersion ? { cadVersion } : {}),
+                ...(pluginVersion ? { pluginVersion } : {}),
+                ...(geo.ip ? { lastIp: geo.ip } : {}),
+                ...(geo.location ? { lastCity: geo.location } : {})
+            };
+            if (cmdStats) trialSet.commandStats = mergeCommandStats(trial.commandStats, cmdStats);
+
             await usedTrials.updateOne(
                 { _id: trial._id },
-                {
-                    $set: {
-                        lastSyncAt: nowDate,
-                        ...(machineName !== 'UNKNOWN_PC' ? { machineName } : {})
-                    },
-                    $inc: { launchCount: 1 }
-                }
+                { $set: trialSet, $inc: { launchCount: 1 } }
             );
 
             const ticket = signTicket({
                 plan: 'trial',
                 email: trial.email || 'TRIAL',
                 hwid,
-                realExpirationMs: trialExpMs
+                realExpirationMs: trialExpMs,
+                offlineDays: config.offlineDays
             });
-            return res.status(200).json({ success: true, ...ticket });
+            return res.status(200).json({ success: true, serverTime: now, ...ticket });
         }
 
         // ============================================================
-        // 3. KÍCH HOẠT BẢN QUYỀN CHÍNH THỨC (GMAIL + OTP, TỐI ĐA 2 MÁY)
+        // 3. KÍCH HOẠT BẢN QUYỀN CHÍNH THỨC (GMAIL + OTP)
         // ============================================================
         if (!email || !email.includes('@') || !email.includes('.')) {
             return res.status(400).json({ success: false, message: 'Vui lòng nhập địa chỉ Gmail hợp lệ!' });
@@ -340,8 +759,7 @@ module.exports = async (req, res) => {
 
         const customer = await customers.findOne({ email });
         if (!customer) {
-            const currentTrialDays = await getDynamicTrialDays(db);
-            const trialHint = currentTrialDays > 0
+            const trialHint = config.trialDays > 0
                 ? 'Hãy bấm nút "Dùng thử" hoặc liên hệ'
                 : 'Vui lòng liên hệ';
             return res.status(404).json({
@@ -373,27 +791,55 @@ module.exports = async (req, res) => {
         const maxDevices = Number(customer.maxDevices) > 0 ? Number(customer.maxDevices) : 2;
         const devices = Array.isArray(customer.devices) ? customer.devices : [];
         const existingIdx = devices.findIndex((d) => String(d.hwid || '').toUpperCase() === hwid);
+        const effectiveOfflineDays = resolveEffectiveOfflineDays(customer, config.offlineDays);
 
         if (existingIdx !== -1) {
+            const check = inspectConcurrency(customer, devices, hwid, machineName, geo, now, windowMs);
+            if (check.isConcurrent && check.isLevel2) {
+                await customers.updateOne(
+                    { _id: customer._id },
+                    { $set: { ...check.violationPatch, updatedAt: nowDate } }
+                );
+                return res.status(403).json({
+                    success: false,
+                    concurrentBlocked: true,
+                    status: 'CONCURRENT_BLOCKED',
+                    violationLevel: 2,
+                    otherDevices: check.otherMachines,
+                    zalo: ZALO_PHONE,
+                    message: `Tài khoản đang được sử dụng trên máy khác (${check.otherMachines.join(', ')}) trong khung ${config.concurrentWindowMinutes} phút.\nVui lòng tắt AutoCAD ở máy kia hoặc liên hệ Zalo ${ZALO_PHONE}!`
+                });
+            }
+
             devices[existingIdx].lastSyncAt = nowDate;
             devices[existingIdx].launchCount = (Number(devices[existingIdx].launchCount) || 0) + 1;
-            devices[existingIdx].machineName = machineName;
+            applyDeviceTelemetry(devices[existingIdx], {
+                machineName,
+                cadVersion,
+                pluginVersion,
+                geo,
+                nowDate,
+                setActive: true
+            });
+
+            const setPayload = { devices, updatedAt: nowDate };
+            if (check.isConcurrent && check.violationPatch) {
+                Object.assign(setPayload, check.violationPatch);
+            }
 
             await customers.updateOne(
                 { _id: customer._id },
-                {
-                    $set: { devices, updatedAt: nowDate },
-                    $inc: { launchCount: 1 }
-                }
+                { $set: setPayload, $inc: { launchCount: 1 } }
             );
 
             const ticket = signTicket({
                 plan: realExpMs === null ? 'lifetime' : 'pro',
                 email,
                 hwid,
-                realExpirationMs: realExpMs
+                realExpirationMs: realExpMs,
+                offlineDays: effectiveOfflineDays
             });
-            return res.status(200).json({ success: true, ...ticket });
+            return res.status(200).json({ success: true, serverTime: now, ...ticket });
         }
 
         if (devices.length >= maxDevices) {
@@ -484,10 +930,22 @@ module.exports = async (req, res) => {
         const newDevice = {
             hwid,
             machineName,
+            cadVersion,
+            pluginVersion,
+            lastIp: geo.ip,
+            lastCity: geo.location,
+            sessionActive: true,
             activatedAt: nowDate,
             lastSyncAt: nowDate,
+            lastHeartbeatAt: nowDate,
             launchCount: 1
         };
+
+        const check = inspectConcurrency(customer, devices, hwid, machineName, geo, now, windowMs);
+        const extraSet = { pendingOtp: null, updatedAt: nowDate };
+        if (check.isConcurrent && check.violationPatch) {
+            Object.assign(extraSet, check.violationPatch);
+        }
 
         const writeRes = await customers.updateOne(
             {
@@ -496,7 +954,7 @@ module.exports = async (req, res) => {
             },
             {
                 $push: { devices: newDevice },
-                $set: { pendingOtp: null, updatedAt: nowDate },
+                $set: extraSet,
                 $inc: { launchCount: 1 }
             }
         );
@@ -513,9 +971,10 @@ module.exports = async (req, res) => {
             plan: realExpMs === null ? 'lifetime' : 'pro',
             email,
             hwid,
-            realExpirationMs: realExpMs
+            realExpirationMs: realExpMs,
+            offlineDays: effectiveOfflineDays
         });
-        return res.status(200).json({ success: true, ...ticket });
+        return res.status(200).json({ success: true, serverTime: now, ...ticket });
 
     } catch (err) {
         console.error('[TTFL V2 Activate Error]', err);
