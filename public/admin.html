@@ -1,1 +1,490 @@
 
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#0b1120" />
+    <title>TTFL Admin — Quản Lý Bản Quyền</title>
+    <style>
+        :root {
+            --bg: #0b1120;
+            --card: #131c31;
+            --card-2: #1b2742;
+            --border: #273554;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --accent: #00d4ff;
+            --green: #22c55e;
+            --amber: #f59e0b;
+            --red: #ef4444;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 84px;
+        }
+        .wrap { max-width: 760px; margin: 0 auto; padding: 14px; }
+        .topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 0 16px; border-bottom: 1px solid var(--border); margin-bottom: 14px;
+        }
+        .brand { font-size: 18px; font-weight: 800; letter-spacing: 0.4px; color: var(--accent); }
+        .brand small { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
+
+        .btn {
+            border: 1px solid var(--border); background: var(--card-2); color: var(--text);
+            padding: 9px 13px; border-radius: 10px; font-size: 13px; font-weight: 600;
+            cursor: pointer; transition: 0.15s; display: inline-flex; align-items: center; gap: 6px;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary { background: var(--accent); color: #051320; border-color: var(--accent); }
+        .btn-green { background: rgba(34,197,94,.16); color: #4ade80; border-color: rgba(34,197,94,.4); }
+        .btn-red { background: rgba(239,68,68,.15); color: #f87171; border-color: rgba(239,68,68,.38); }
+        .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+        .stat {
+            background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+            text-align: center;
+        }
+        .stat b { font-size: 22px; display: block; color: var(--accent); }
+        .stat span { font-size: 11px; color: var(--muted); }
+
+        .search-row { display: flex; gap: 8px; margin-bottom: 14px; }
+        input, select, textarea {
+            width: 100%; background: var(--card); border: 1px solid var(--border); color: var(--text);
+            padding: 11px 12px; border-radius: 10px; font-size: 14px; outline: none;
+        }
+        input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+
+        .card {
+            background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+            padding: 14px; margin-bottom: 12px;
+        }
+        .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+        .c-name { font-size: 15px; font-weight: 700; }
+        .c-email { font-size: 13px; color: var(--accent); word-break: break-all; margin-top: 2px; }
+        .c-meta { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; flex-wrap: wrap; gap: 10px; }
+        .c-meta a { color: #7dd3fc; text-decoration: none; }
+
+        .badge {
+            font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+        }
+        .b-ok { background: rgba(34,197,94,.16); color: #4ade80; }
+        .b-life { background: rgba(0,212,255,.16); color: var(--accent); }
+        .b-warn { background: rgba(245,158,11,.18); color: #fbbf24; }
+        .b-dead { background: rgba(239,68,68,.18); color: #f87171; }
+
+        .devices { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
+        .dev-title { font-size: 11px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .dev-item {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            background: var(--card-2); padding: 7px 10px; border-radius: 8px; margin-bottom: 6px; font-size: 12px;
+        }
+        .dev-item small { color: var(--muted); display: block; font-size: 11px; }
+
+        .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+        .fab {
+            position: fixed; right: 18px; bottom: 20px; z-index: 40;
+            background: var(--accent); color: #051320; border: none; border-radius: 999px;
+            padding: 14px 20px; font-size: 14px; font-weight: 800; box-shadow: 0 8px 24px rgba(0,212,255,.35);
+            cursor: pointer;
+        }
+
+        .overlay {
+            position: fixed; inset: 0; background: rgba(2,6,23,.78); display: none;
+            align-items: flex-end; justify-content: center; z-index: 50; padding: 12px;
+        }
+        .overlay.open { display: flex; }
+        @media (min-width: 640px) { .overlay { align-items: center; } }
+        .modal {
+            width: 100%; max-width: 480px; background: var(--card); border: 1px solid var(--border);
+            border-radius: 16px; padding: 18px; max-height: 92vh; overflow-y: auto;
+        }
+        .modal h3 { margin: 0 0 14px; color: var(--accent); font-size: 16px; }
+        .field { margin-bottom: 11px; }
+        .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+
+        .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+        .chip {
+            text-align: center; padding: 8px 4px; border-radius: 8px; font-size: 12px; font-weight: 700;
+            background: var(--card-2); border: 1px solid var(--border); color: var(--text); cursor: pointer;
+        }
+        .chip.active { background: rgba(0,212,255,.2); border-color: var(--accent); color: var(--accent); }
+
+        #loginBox {
+            max-width: 380px; margin: 14vh auto 0; background: var(--card);
+            border: 1px solid var(--border); border-radius: 16px; padding: 24px;
+        }
+        .toast {
+            position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%);
+            background: #0f172a; border: 1px solid var(--accent); color: var(--text);
+            padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none; z-index: 90;
+            box-shadow: 0 8px 24px rgba(0,0,0,.5);
+        }
+    </style>
+</head>
+<body>
+
+<div id="loginBox" style="display:none;">
+    <div class="brand" style="text-align:center;margin-bottom:18px;">
+        TTFL ADMIN MINI
+        <small>Quản lý bản quyền AutoCAD PCCC</small>
+    </div>
+    <div class="field">
+        <label>Mật khẩu quản trị (ADMIN_PASSWORD)</label>
+        <input id="inpPass" type="password" placeholder="Nhập mật khẩu..." onkeydown="if(event.key==='Enter') doLogin()" />
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;padding:12px;" onclick="doLogin()">ĐĂNG NHẬP</button>
+</div>
+
+<div id="app" class="wrap" style="display:none;">
+    <div class="topbar">
+        <div class="brand">
+            TTFL ADMIN
+            <small>2 máy / Gmail • Offline 10 ngày • Zalo 0337243393</small>
+        </div>
+        <button class="btn btn-sm" onclick="logout()">Đăng xuất</button>
+    </div>
+
+    <div class="stats">
+        <div class="stat"><b id="stTotal">0</b><span>Tổng khách</span></div>
+        <div class="stat"><b id="stActive" style="color:#4ade80;">0</b><span>Đang hoạt động</span></div>
+        <div class="stat"><b id="stTrials" style="color:#fbbf24;">0</b><span>Máy dùng thử</span></div>
+    </div>
+
+    <div class="search-row">
+        <input id="inpSearch" type="search" placeholder="Tìm theo Gmail, Tên, SĐT, Tên máy..." oninput="debouncedLoad()" />
+        <button class="btn" onclick="loadData()">Tải lại</button>
+    </div>
+
+    <div id="listContainer"></div>
+</div>
+
+<button id="fabAdd" class="fab" style="display:none;" onclick="openModal()">+ Cấp quyền mới</button>
+
+<div id="modalOverlay" class="overlay" onclick="if(event.target===this) closeModal()">
+    <div class="modal">
+        <h3 id="modalTitle">Cấp quyền khách hàng mới</h3>
+        <input type="hidden" id="fId" />
+
+        <div class="field">
+            <label>Gmail khách hàng (Bắt buộc)</label>
+            <input id="fEmail" type="email" placeholder="khachhang@gmail.com" />
+        </div>
+        <div class="field">
+            <label>Tên khách hàng</label>
+            <input id="fName" type="text" placeholder="Nguyễn Văn A" />
+        </div>
+        <div class="field">
+            <label>Số điện thoại / Zalo</label>
+            <input id="fPhone" type="tel" placeholder="09xxxxxxxx" />
+        </div>
+        <div class="field">
+            <label>Thời hạn bản quyền</label>
+            <div class="chips">
+                <div class="chip" data-mode="days" data-val="7" onclick="pickChip(this)">7 ngày</div>
+                <div class="chip" data-mode="days" data-val="180" onclick="pickChip(this)">6 tháng</div>
+                <div class="chip active" data-mode="days" data-val="365" onclick="pickChip(this)">1 năm</div>
+                <div class="chip" data-mode="lifetime" data-val="0" onclick="pickChip(this)">Vĩnh viễn</div>
+            </div>
+            <input id="fDate" type="date" onchange="clearChips()" />
+            <small style="color:var(--muted);font-size:11px;">Chọn nút nhanh ở trên hoặc tự chọn ngày hết hạn.</small>
+        </div>
+        <div class="field">
+            <label>Số máy tối đa</label>
+            <select id="fMaxDevices">
+                <option value="1">1 máy</option>
+                <option value="2" selected>2 máy (Mặc định)</option>
+                <option value="3">3 máy</option>
+            </select>
+        </div>
+        <div class="field">
+            <label>Ghi chú (số tiền, ngày chuyển khoản...)</label>
+            <input id="fNote" type="text" placeholder="VD: CK 1.5tr ngày 26/12" />
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:16px;">
+            <button class="btn" style="flex:1;justify-content:center;" onclick="closeModal()">Hủy</button>
+            <button class="btn btn-primary" style="flex:2;justify-content:center;" onclick="saveCustomer()">LƯU BẢN QUYỀN</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+    const PASS_KEY = 'ttfl_admin_pass_v2';
+    let allCustomers = [];
+    let selectedMode = 'days';
+    let selectedDays = 365;
+    let searchTimer = null;
+
+    function getPass() { return localStorage.getItem(PASS_KEY) || ''; }
+
+    function esc(s) {
+        return String(s || '').replace(/[&<>"']/g, m => ({
+            '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+        }[m]));
+    }
+
+    function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.style.display = 'block';
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.style.display = 'none', 2800);
+    }
+
+    async function apiCall(method, url, body) {
+        const res = await fetch(url, {
+            method,
+            headers: {
+                'Content-Type': 'application/json',
+                'x-admin-password': getPass()
+            },
+            body: body ? JSON.stringify(body) : undefined
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+            logout();
+            throw new Error('Sai mật khẩu quản trị!');
+        }
+        if (!res.ok || data.success === false) {
+            throw new Error(data.message || 'Thao tác thất bại.');
+        }
+        return data;
+    }
+
+    async function doLogin() {
+        const p = document.getElementById('inpPass').value.trim();
+        if (!p) return showToast('Vui lòng nhập mật khẩu!');
+        localStorage.setItem(PASS_KEY, p);
+        try {
+            await loadData();
+            document.getElementById('loginBox').style.display = 'none';
+            document.getElementById('app').style.display = 'block';
+            document.getElementById('fabAdd').style.display = 'block';
+        } catch (e) {
+            showToast(e.message);
+        }
+    }
+
+    function logout() {
+        localStorage.removeItem(PASS_KEY);
+        document.getElementById('app').style.display = 'none';
+        document.getElementById('fabAdd').style.display = 'none';
+        document.getElementById('loginBox').style.display = 'block';
+    }
+
+    function debouncedLoad() {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(loadData, 260);
+    }
+
+    async function loadData() {
+        const q = encodeURIComponent(document.getElementById('inpSearch').value.trim());
+        const data = await apiCall('GET', '/api/admin?q=' + q);
+        document.getElementById('stTotal').textContent = data.stats.totalCustomers;
+        document.getElementById('stActive').textContent = data.stats.activeCount;
+        document.getElementById('stTrials').textContent = data.stats.totalTrials;
+        allCustomers = data.customers || [];
+        renderList();
+    }
+
+    function fmtDate(d) {
+        if (!d) return 'Vĩnh viễn';
+        const dt = new Date(d);
+        return dt.toLocaleDateString('vi-VN');
+    }
+
+    function renderList() {
+        const box = document.getElementById('listContainer');
+        if (!allCustomers.length) {
+            box.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">Chưa có khách hàng nào. Bấm "+ Cấp quyền mới" để thêm!</div>';
+            return;
+        }
+
+        const now = Date.now();
+        box.innerHTML = allCustomers.map(c => {
+            const expMs = c.expiresAt ? new Date(c.expiresAt).getTime() : null;
+            let badgeHtml = '';
+            if (c.isRevoked) {
+                badgeHtml = '<span class="badge b-dead">ĐÃ KHÓA</span>';
+            } else if (expMs === null) {
+                badgeHtml = '<span class="badge b-life">VĨNH VIỄN</span>';
+            } else if (expMs < now) {
+                badgeHtml = '<span class="badge b-dead">HẾT HẠN</span>';
+            } else {
+                const days = Math.ceil((expMs - now) / 86400000);
+                badgeHtml = `<span class="badge ${days <= 15 ? 'b-warn' : 'b-ok'}">Còn ${days} ngày</span>`;
+            }
+
+            const devs = Array.isArray(c.devices) ? c.devices : [];
+            const devHtml = devs.length
+                ? devs.map(d => `
+                    <div class="dev-item">
+                        <div>
+                            <b>${esc(d.machineName || 'PC')}</b>
+                            <small>Đồng bộ: ${fmtDate(d.lastSyncAt)} • ${esc((d.hwid || '').slice(0, 10))}...</small>
+                        </div>
+                        <button class="btn btn-red btn-sm" onclick="removeDevice('${c._id}','${esc(d.hwid)}','${esc(d.machineName)}')">Gỡ máy</button>
+                    </div>
+                  `).join('')
+                : '<div style="font-size:12px;color:var(--muted);">Chưa kích hoạt trên máy nào.</div>';
+
+            return `
+                <div class="card">
+                    <div class="card-head">
+                        <div>
+                            <div class="c-name">${esc(c.name || '(Chưa nhập tên)')}</div>
+                            <div class="c-email">${esc(c.email)}</div>
+                        </div>
+                        ${badgeHtml}
+                    </div>
+                    <div class="c-meta">
+                        ${c.phone ? `<span>SĐT: <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></span>` : ''}
+                        <span>Hạn: <b>${fmtDate(c.expiresAt)}</b></span>
+                        <span>Mở CAD: <b>${c.launchCount || 0}</b></span>
+                        ${c.note ? `<span>Ghi chú: ${esc(c.note)}</span>` : ''}
+                    </div>
+                    <div class="devices">
+                        <div class="dev-title">Thiết bị đã kích hoạt (${devs.length}/${c.maxDevices || 2})</div>
+                        ${devHtml}
+                    </div>
+                    <div class="actions">
+                        <button class="btn btn-sm" onclick="editCustomer('${c._id}')">Sửa</button>
+                        <button class="btn btn-green btn-sm" onclick="extendCustomer('${c._id}', 365, false)">+1 năm</button>
+                        <button class="btn btn-sm ${c.isRevoked ? 'btn-green' : 'btn-red'}" onclick="toggleRevoke('${c._id}', ${!c.isRevoked})">
+                            ${c.isRevoked ? 'Mở khóa' : 'Khóa'}
+                        </button>
+                        <button class="btn btn-red btn-sm" style="margin-left:auto;" onclick="deleteCustomer('${c._id}','${esc(c.email)}')">Xóa</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function pickChip(el) {
+        document.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
+        el.classList.add('active');
+        selectedMode = el.dataset.mode;
+        selectedDays = Number(el.dataset.val || 0);
+        document.getElementById('fDate').value = '';
+    }
+
+    function clearChips() {
+        document.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
+        selectedMode = 'date';
+    }
+
+    function openModal() {
+        document.getElementById('modalTitle').textContent = 'Cấp quyền khách hàng mới';
+        document.getElementById('fId').value = '';
+        document.getElementById('fEmail').value = '';
+        document.getElementById('fName').value = '';
+        document.getElementById('fPhone').value = '';
+        document.getElementById('fNote').value = '';
+        document.getElementById('fMaxDevices').value = '2';
+        pickChip(document.querySelector('.chip[data-val="365"]'));
+        document.getElementById('modalOverlay').classList.add('open');
+    }
+
+    function editCustomer(id) {
+        const c = allCustomers.find(x => x._id === id);
+        if (!c) return;
+        document.getElementById('modalTitle').textContent = 'Cập nhật thông tin khách hàng';
+        document.getElementById('fId').value = c._id;
+        document.getElementById('fEmail').value = c.email || '';
+        document.getElementById('fName').value = c.name || '';
+        document.getElementById('fPhone').value = c.phone || '';
+        document.getElementById('fNote').value = c.note || '';
+        document.getElementById('fMaxDevices').value = String(c.maxDevices || 2);
+
+        if (!c.expiresAt) {
+            pickChip(document.querySelector('.chip[data-mode="lifetime"]'));
+        } else {
+            clearChips();
+            const d = new Date(new Date(c.expiresAt).getTime() + 7 * 3600000);
+            document.getElementById('fDate').value = d.toISOString().slice(0, 10);
+        }
+        document.getElementById('modalOverlay').classList.add('open');
+    }
+
+    function closeModal() {
+        document.getElementById('modalOverlay').classList.remove('open');
+    }
+
+    async function saveCustomer() {
+        try {
+            const payload = {
+                action: 'save_customer',
+                id: document.getElementById('fId').value,
+                email: document.getElementById('fEmail').value,
+                name: document.getElementById('fName').value,
+                phone: document.getElementById('fPhone').value,
+                note: document.getElementById('fNote').value,
+                maxDevices: Number(document.getElementById('fMaxDevices').value),
+                expiryMode: selectedMode,
+                days: selectedDays,
+                expiresAtDate: document.getElementById('fDate').value
+            };
+            const r = await apiCall('POST', '/api/admin', payload);
+            closeModal();
+            showToast(r.message);
+            await loadData();
+        } catch (e) { showToast(e.message); }
+    }
+
+    async function extendCustomer(id, days, lifetime) {
+        if (!confirm('Xác nhận gia hạn thêm +1 năm cho khách hàng này?')) return;
+        try {
+            const r = await apiCall('POST', '/api/admin', { action: 'extend', id, days, lifetime });
+            showToast(r.message);
+            await loadData();
+        } catch (e) { showToast(e.message); }
+    }
+
+    async function removeDevice(id, hwid, name) {
+        if (!confirm(`Gỡ máy "${name}" khỏi danh sách? Khách sẽ có thêm 1 slot để kích hoạt máy mới.`)) return;
+        try {
+            const r = await apiCall('POST', '/api/admin', { action: 'remove_device', id, hwid });
+            showToast(r.message);
+            await loadData();
+        } catch (e) { showToast(e.message); }
+    }
+
+    async function toggleRevoke(id, isRevoked) {
+        try {
+            const r = await apiCall('POST', '/api/admin', { action: 'toggle_revoke', id, isRevoked });
+            showToast(r.message);
+            await loadData();
+        } catch (e) { showToast(e.message); }
+    }
+
+    async function deleteCustomer(id, email) {
+        if (!confirm(`Xóa vĩnh viễn khách hàng ${email}?`)) return;
+        try {
+            const r = await apiCall('POST', '/api/admin', { action: 'delete_customer', id });
+            showToast(r.message);
+            await loadData();
+        } catch (e) { showToast(e.message); }
+    }
+
+    // Tự kiểm tra phiên đăng nhập khi mở trang
+    (async () => {
+        if (getPass()) {
+            try {
+                await loadData();
+                document.getElementById('app').style.display = 'block';
+                document.getElementById('fabAdd').style.display = 'block';
+                return;
+            } catch {}
+        }
+        document.getElementById('loginBox').style.display = 'block';
+    })();
+</script>
+</body>
+</html>
