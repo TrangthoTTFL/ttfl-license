@@ -2,6 +2,7 @@ const { ObjectId } = require('mongodb');
 const {
     DAY_MS,
     getDb,
+    getDynamicTrialDays,
     parseJsonBody,
     verifyAdminPassword,
     endOfVnDayFromNow
@@ -20,6 +21,14 @@ function parseExpiryFromBody(body) {
     return null;
 }
 
+function addVnDays(baseMs, addDays) {
+    const target = new Date(baseMs + addDays * DAY_MS + 7 * 60 * 60 * 1000);
+    const yyyy = target.getUTCFullYear();
+    const mm = String(target.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(target.getUTCDate()).padStart(2, '0');
+    return new Date(`${yyyy}-${mm}-${dd}T23:59:59+07:00`);
+}
+
 module.exports = async (req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
@@ -32,10 +41,12 @@ module.exports = async (req, res) => {
         const customers = db.collection('customers');
         const usedTrials = db.collection('used_trials');
         const trialOtps = db.collection('trial_otps');
+        const settings = db.collection('settings');
 
-        // GET: Lấy cả danh sách khách trả tiền + danh sách máy dùng thử
+        // GET: Lấy danh sách khách trả tiền + dùng thử + cấu hình trialDays
         if (req.method === 'GET') {
-            const q = String(req.query.q || '').trim();
+            const isExport = String(req.query.export || '').trim().toLowerCase() === 'all';
+            const q = isExport ? '' : String(req.query.q || '').trim();
             const customerFilter = {};
             const trialFilter = {};
 
@@ -56,17 +67,29 @@ module.exports = async (req, res) => {
                 ];
             }
 
-            const [customerList, trialList, totalCustomers, totalTrials] = await Promise.all([
-                customers.find(customerFilter).sort({ updatedAt: -1 }).limit(300).toArray(),
-                usedTrials.find(trialFilter).sort({ startedAt: -1 }).limit(200).toArray(),
-                customers.countDocuments({}),
-                usedTrials.countDocuments({})
-            ]);
+            const nowDate = new Date();
+            const customerCursor = customers.find(customerFilter).sort({ updatedAt: -1 });
+            const trialCursor = usedTrials.find(trialFilter).sort({ startedAt: -1 });
+            if (!isExport) {
+                customerCursor.limit(300);
+                trialCursor.limit(200);
+            }
 
-            const now = Date.now();
-            const activeCount = customerList.filter(
-                (c) => !c.isRevoked && (!c.expiresAt || new Date(c.expiresAt).getTime() > now)
-            ).length;
+            const [customerList, trialList, totalCustomers, activeCount, totalTrials, trialDays] = await Promise.all([
+                customerCursor.toArray(),
+                trialCursor.toArray(),
+                customers.countDocuments({}),
+                customers.countDocuments({
+                    isRevoked: { $ne: true },
+                    $or: [
+                        { expiresAt: null },
+                        { expiresAt: { $exists: false } },
+                        { expiresAt: { $gt: nowDate } }
+                    ]
+                }),
+                usedTrials.countDocuments({}),
+                getDynamicTrialDays(db)
+            ]);
 
             return res.status(200).json({
                 success: true,
@@ -74,6 +97,9 @@ module.exports = async (req, res) => {
                     totalCustomers,
                     activeCount,
                     totalTrials
+                },
+                settings: {
+                    trialDays
                 },
                 customers: customerList,
                 trials: trialList
@@ -87,6 +113,30 @@ module.exports = async (req, res) => {
         const body = parseJsonBody(req);
         const action = String(body.action || '').trim();
         const nowDate = new Date();
+
+        // 0. LƯU CẤU HÌNH SỐ NGÀY DÙNG THỬ MẶC ĐỊNH
+        if (action === 'save_settings') {
+            const rawDays = Number(body.trialDays);
+            if (!Number.isFinite(rawDays) || rawDays < 0 || rawDays > 365) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Số ngày dùng thử phải nằm trong khoảng 0 đến 365!'
+                });
+            }
+            const trialDays = Math.floor(rawDays);
+            await settings.updateOne(
+                { _id: 'config' },
+                { $set: { trialDays, updatedAt: nowDate } },
+                { upsert: true }
+            );
+            return res.status(200).json({
+                success: true,
+                trialDays,
+                message: trialDays === 0
+                    ? 'Đã tạm tắt tính năng dùng thử cho máy mới!'
+                    : `Đã cập nhật dùng thử mặc định thành ${trialDays} ngày!`
+            });
+        }
 
         // 1. THÊM HOẶC SỬA KHÁCH HÀNG CHÍNH THỨC
         if (action === 'save_customer') {
@@ -104,8 +154,14 @@ module.exports = async (req, res) => {
             const expiresAt = parseExpiryFromBody(body);
 
             if (id) {
+                const objId = new ObjectId(id);
+                const dup = await customers.findOne({ email, _id: { $ne: objId } });
+                if (dup) {
+                    return res.status(409).json({ success: false, message: 'Gmail này đã thuộc khách hàng khác!' });
+                }
+
                 await customers.updateOne(
-                    { _id: new ObjectId(id) },
+                    { _id: objId },
                     {
                         $set: {
                             email,
@@ -144,7 +200,7 @@ module.exports = async (req, res) => {
             return res.status(200).json({ success: true, message: 'Đã cấp quyền thành công cho ' + email });
         }
 
-        // 2. NÂNG CẤP 1 CHẠM TỪ DÙNG THỬ -> KHÁCH TRẢ TIỀN (GẮN SẴN MÁY ĐANG DÙNG THỬ)
+        // 2. NÂNG CẤP 1 CHẠM TỪ DÙNG THỬ -> KHÁCH TRẢ TIỀN
         if (action === 'upgrade_trial') {
             const trialId = String(body.trialId || '').trim();
             const trial = await usedTrials.findOne({ _id: new ObjectId(trialId) });
@@ -200,7 +256,33 @@ module.exports = async (req, res) => {
             });
         }
 
-        // 3. XÓA / RESET 1 MÁY DÙNG THỬ (ĐỂ TỰ TEST HOẶC CHO KHÁCH THỬ LẠI)
+        // 2B. GIA HẠN THÊM NGÀY CHO 1 MÁY DÙNG THỬ
+        if (action === 'extend_trial') {
+            const id = String(body.id || '').trim();
+            const addDays = Math.floor(Number(body.days) || 0);
+            if (addDays <= 0 || addDays > 365) {
+                return res.status(400).json({ success: false, message: 'Số ngày cộng thêm phải từ 1 đến 365!' });
+            }
+            const trial = await usedTrials.findOne({ _id: new ObjectId(id) });
+            if (!trial) {
+                return res.status(404).json({ success: false, message: 'Không tìm thấy bản ghi dùng thử.' });
+            }
+            const baseMs = (trial.expiresAt && new Date(trial.expiresAt).getTime() > Date.now())
+                ? new Date(trial.expiresAt).getTime()
+                : Date.now();
+            const newExp = addVnDays(baseMs, addDays);
+
+            await usedTrials.updateOne(
+                { _id: trial._id },
+                { $set: { expiresAt: newExp } }
+            );
+            return res.status(200).json({
+                success: true,
+                message: `Đã cộng thêm ${addDays} ngày dùng thử cho ${trial.email || trial.machineName}!`
+            });
+        }
+
+        // 3. XÓA / RESET 1 MÁY DÙNG THỬ
         if (action === 'delete_trial') {
             const id = String(body.id || '').trim();
             const trial = await usedTrials.findOne({ _id: new ObjectId(id) });
@@ -225,11 +307,7 @@ module.exports = async (req, res) => {
                 const baseMs = (customer.expiresAt && new Date(customer.expiresAt).getTime() > Date.now())
                     ? new Date(customer.expiresAt).getTime()
                     : Date.now();
-                const target = new Date(baseMs + addDays * DAY_MS + 7 * 60 * 60 * 1000);
-                const yyyy = target.getUTCFullYear();
-                const mm = String(target.getUTCMonth() + 1).padStart(2, '0');
-                const dd = String(target.getUTCDate()).padStart(2, '0');
-                newExp = new Date(`${yyyy}-${mm}-${dd}T23:59:59+07:00`);
+                newExp = addVnDays(baseMs, addDays);
             }
 
             await customers.updateOne(
@@ -239,7 +317,7 @@ module.exports = async (req, res) => {
             return res.status(200).json({ success: true, message: 'Đã gia hạn thành công!' });
         }
 
-        // 5. GỠ 1 MÁY KHỎI DANH SÁCH 2 SLOT
+        // 5. GỠ 1 MÁY KHỎI DANH SÁCH SLOT
         if (action === 'remove_device') {
             const id = String(body.id || '').trim();
             const hwid = String(body.hwid || '').trim();
