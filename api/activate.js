@@ -136,6 +136,7 @@ module.exports = async (req, res) => {
     try {
         const body = parseJsonBody(req);
         const mode = String(body.mode || 'activate').trim().toLowerCase();
+        const plan = String(body.plan || '').trim().toLowerCase();
         const email = String(body.email || '').trim().toLowerCase();
         const hwid = String(body.hwid || '').trim().toUpperCase();
         const machineName = String(body.machineName || 'UNKNOWN_PC').trim().slice(0, 64);
@@ -159,6 +160,7 @@ module.exports = async (req, res) => {
         const bannedHwids = db.collection('banned_hwids');
         const now = Date.now();
         const nowDate = new Date(now);
+        const isPaidPlan = plan === 'pro' || plan === 'lifetime';
 
         // ============================================================
         // 0A. LOGOUT KHI ĐÓNG AUTOCAD — GIẢI PHÓNG PHIÊN + GOM THỐNG KÊ LỆNH
@@ -184,6 +186,10 @@ module.exports = async (req, res) => {
                         }
                         await customers.updateOne({ _id: customer._id }, { $set: setDoc });
                     }
+                    return res.status(200).json({ success: true, status: 'LOGGED_OUT' });
+                }
+
+                if (isPaidPlan) {
                     return res.status(200).json({ success: true, status: 'LOGGED_OUT' });
                 }
             }
@@ -212,7 +218,7 @@ module.exports = async (req, res) => {
         }
 
         // ============================================================
-        // 0C. HEARTBEAT PING (10 PHÚT/LẦN) — PHÁT HIỆN SONG SONG & TELEMETRY
+        // 0C. HEARTBEAT PING — PHÁT HIỆN SONG SONG & TELEMETRY
         // ============================================================
         if (mode === 'heartbeat') {
             if (email && email !== 'trial') {
@@ -318,6 +324,16 @@ module.exports = async (req, res) => {
                         message: warnMsg,
                         windowMinutes: config.concurrentWindowMinutes,
                         serverTime: now
+                    });
+                }
+
+                // Chặn rớt xuống nhánh used_trials nếu tài khoản trả phí đã bị xóa
+                if (isPaidPlan) {
+                    return res.status(403).json({
+                        success: false,
+                        revoked: true,
+                        status: 'ACCOUNT_DELETED',
+                        message: `Tài khoản bản quyền ${email} đã bị xóa hoặc không còn tồn tại trên hệ thống. Liên hệ Zalo ${ZALO_PHONE}.`
                     });
                 }
             }
@@ -691,6 +707,16 @@ module.exports = async (req, res) => {
                         message: warnMsg,
                         serverTime: now,
                         ...ticket
+                    });
+                }
+
+                // Chặn rớt xuống nhánh used_trials nếu tài khoản trả phí đã bị xóa
+                if (isPaidPlan) {
+                    return res.status(403).json({
+                        success: false,
+                        revoked: true,
+                        status: 'ACCOUNT_DELETED',
+                        message: `Tài khoản bản quyền ${email} đã bị xóa hoặc không còn tồn tại trên hệ thống. Liên hệ Zalo ${ZALO_PHONE}.`
                     });
                 }
             }
