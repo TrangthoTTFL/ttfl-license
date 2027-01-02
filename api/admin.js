@@ -7,7 +7,9 @@ const {
     parseJsonBody,
     verifyAdminPassword,
     verifyAdminPasswordString,
-    endOfVnDayFromNow
+    endOfVnDayFromNow,
+    saveAdminPushToken,
+    sendPushAlert
 } = require('../lib/core');
 
 function parseExpiryFromBody(body) {
@@ -210,6 +212,36 @@ module.exports = async (req, res) => {
         const body = parseJsonBody(req);
         const action = String(body.action || '').trim();
         const nowDate = new Date();
+
+        // 0A. ĐĂNG KÝ ĐIỆN THOẠI ADMIN NHẬN THÔNG BÁO ĐẨY (FCM)
+        if (action === 'register_push_token') {
+            const count = await saveAdminPushToken(db, body.token, body.deviceName);
+            return res.status(200).json({
+                success: true,
+                registeredDevices: count,
+                message: `Đã đăng ký nhận thông báo đẩy TTFL (${count} thiết bị Admin).`
+            });
+        }
+
+        // 0B. GỬI THỬ THÔNG BÁO ĐẨY ĐỂ KIỂM TRA KẾT NỐI FIREBASE
+        if (action === 'test_push') {
+            const result = await sendPushAlert(db, {
+                title: 'TTFL Admin đã kết nối thông báo!',
+                body: 'Điện thoại này sẽ nhận thông báo ngay khi có người dùng thử, kích hoạt bản quyền hoặc vi phạm song song.',
+                channel: 'ttfl_license',
+                event: 'test'
+            });
+            if (result.sent > 0) {
+                return res.status(200).json({
+                    success: true,
+                    message: `Đã gửi thông báo thử tới ${result.sent}/${result.total} thiết bị Admin!`
+                });
+            }
+            return res.status(400).json({
+                success: false,
+                message: result.error || 'Không gửi được thông báo thử. Kiểm tra lại cấu hình Firebase trên Vercel.'
+            });
+        }
 
         // 0. LƯU CẤU HÌNH HỆ THỐNG
         if (action === 'save_settings') {
@@ -628,7 +660,6 @@ module.exports = async (req, res) => {
                 { upsert: true }
             );
 
-            // Nếu đang thuộc máy dùng thử thì khóa luôn bản ghi dùng thử đó
             await usedTrials.updateOne({ hwid }, { $set: { isRevoked: true } }).catch(() => {});
 
             return res.status(200).json({

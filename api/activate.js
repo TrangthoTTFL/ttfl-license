@@ -9,7 +9,7 @@ const {
     sanitizeCommandStats,
     mergeCommandStats,
     resolveEffectiveOfflineDays,
-    sendTelegramAlert,
+    notifyAdminChannels,
     normalizeGmail,
     signTicket,
     hashOtp,
@@ -264,12 +264,19 @@ module.exports = async (req, res) => {
                         await customers.updateOne({ _id: customer._id }, { $set: patch });
 
                         if (check.shouldIncrement) {
-                            await sendTelegramAlert(
-                                `[TTFL CHẶN MỨC 2] ${email}\n` +
-                                `• Máy bị chặn: ${currentName} (${geo.location || geo.ip || 'N/A'})\n` +
-                                `• Máy đang chạy: ${check.otherMachines.join(', ')}\n` +
-                                `• Tổng vi phạm: ${check.nextCount} lần${check.differentIp ? ' [KHÁC IP]' : ''}`
-                            );
+                            const loc = geo.location || geo.ip || 'N/A';
+                            await notifyAdminChannels(db, {
+                                title: `Chặn song song Mức 2: ${email}`,
+                                body: `Máy bị chặn: ${currentName} (${loc}) • Đang chạy: ${check.otherMachines.join(', ')} • Lần ${check.nextCount}${check.differentIp ? ' [KHÁC IP]' : ''}`,
+                                telegramText:
+                                    `[TTFL CHẶN MỨC 2] ${email}\n` +
+                                    `• Máy bị chặn: ${currentName} (${loc})\n` +
+                                    `• Máy đang chạy: ${check.otherMachines.join(', ')}\n` +
+                                    `• Tổng vi phạm: ${check.nextCount} lần${check.differentIp ? ' [KHÁC IP]' : ''}`,
+                                channel: 'ttfl_alert',
+                                event: 'block_l2',
+                                email
+                            });
                         }
 
                         return res.status(403).json({
@@ -302,12 +309,19 @@ module.exports = async (req, res) => {
                     await customers.updateOne({ _id: customer._id }, { $set: setPayload });
 
                     if (check.isConcurrent && check.shouldIncrement) {
-                        await sendTelegramAlert(
-                            `[TTFL CẢNH BÁO MỨC 1] ${email}\n` +
-                            `• Máy mới: ${currentName} (${geo.location || geo.ip || 'N/A'})\n` +
-                            `• Máy trùng: ${check.otherMachines.join(', ')}\n` +
-                            `• Tổng vi phạm: ${check.nextCount} lần${check.differentIp ? ' [KHÁC IP/TỈNH]' : ''}`
-                        );
+                        const loc = geo.location || geo.ip || 'N/A';
+                        await notifyAdminChannels(db, {
+                            title: `Cảnh báo song song Mức 1: ${email}`,
+                            body: `Máy mới: ${currentName} (${loc}) • Trùng: ${check.otherMachines.join(', ')} • Lần ${check.nextCount}${check.differentIp ? ' [KHÁC IP]' : ''}`,
+                            telegramText:
+                                `[TTFL CẢNH BÁO MỨC 1] ${email}\n` +
+                                `• Máy mới: ${currentName} (${loc})\n` +
+                                `• Máy trùng: ${check.otherMachines.join(', ')}\n` +
+                                `• Tổng vi phạm: ${check.nextCount} lần${check.differentIp ? ' [KHÁC IP/TỈNH]' : ''}`,
+                            channel: 'ttfl_alert',
+                            event: 'warn_l1',
+                            email
+                        });
                     }
 
                     const warnMsg = check.showWarningPopup
@@ -579,12 +593,19 @@ module.exports = async (req, res) => {
             });
             await trialOtps.deleteOne({ hwid }).catch(() => {});
 
-            await sendTelegramAlert(
-                `[TTFL DÙNG THỬ MỚI] ${email}\n` +
-                `• Máy: ${machineName} (${geo.location || geo.ip || 'N/A'})\n` +
-                `• Môi trường: CAD ${cadVersion || '?'} • TTFL ${pluginVersion || '?'}\n` +
-                `• Hạn thử: ${currentTrialDays} ngày`
-            );
+            const loc = geo.location || geo.ip || 'N/A';
+            await notifyAdminChannels(db, {
+                title: `Dùng thử mới (${currentTrialDays} ngày)`,
+                body: `${email}\nMáy: ${machineName} (${loc}) • CAD ${cadVersion || '?'}`,
+                telegramText:
+                    `[TTFL DÙNG THỬ MỚI] ${email}\n` +
+                    `• Máy: ${machineName} (${loc})\n` +
+                    `• Môi trường: CAD ${cadVersion || '?'} • TTFL ${pluginVersion || '?'}\n` +
+                    `• Hạn thử: ${currentTrialDays} ngày`,
+                channel: 'ttfl_license',
+                event: 'trial',
+                email
+            });
 
             const ticket = signTicket({
                 plan: 'trial',
@@ -648,6 +669,16 @@ module.exports = async (req, res) => {
                             { _id: customer._id },
                             { $set: { ...check.violationPatch, updatedAt: nowDate } }
                         );
+                        if (check.shouldIncrement) {
+                            const loc = geo.location || geo.ip || 'N/A';
+                            await notifyAdminChannels(db, {
+                                title: `Chặn song song Mức 2: ${email}`,
+                                body: `Máy bị chặn: ${currentName} (${loc}) • Đang chạy: ${check.otherMachines.join(', ')} • Lần ${check.nextCount}`,
+                                channel: 'ttfl_alert',
+                                event: 'block_l2',
+                                email
+                            });
+                        }
                         return res.status(403).json({
                             success: false,
                             revoked: false,
@@ -684,6 +715,17 @@ module.exports = async (req, res) => {
                             $inc: { launchCount: 1 }
                         }
                     );
+
+                    if (check.isConcurrent && check.shouldIncrement) {
+                        const loc = geo.location || geo.ip || 'N/A';
+                        await notifyAdminChannels(db, {
+                            title: `Cảnh báo song song Mức 1: ${email}`,
+                            body: `Máy mới: ${currentName} (${loc}) • Trùng: ${check.otherMachines.join(', ')} • Lần ${check.nextCount}`,
+                            channel: 'ttfl_alert',
+                            event: 'warn_l1',
+                            email
+                        });
+                    }
 
                     const effectiveOfflineDays = resolveEffectiveOfflineDays(customer, config.offlineDays);
                     const ticket = signTicket({
@@ -870,6 +912,14 @@ module.exports = async (req, res) => {
 
         if (devices.length >= maxDevices) {
             const names = devices.map((d) => d.machineName || 'PC');
+            const loc = geo.location || geo.ip || 'N/A';
+            await notifyAdminChannels(db, {
+                title: `Vượt giới hạn máy: ${email}`,
+                body: `Thử kích hoạt trên ${machineName} (${loc}) nhưng đã đủ ${maxDevices}/${maxDevices} máy (${names.join(', ')}).`,
+                channel: 'ttfl_alert',
+                event: 'device_limit',
+                email
+            });
             return res.status(403).json({
                 success: false,
                 status: 'DEVICE_LIMIT_REACHED',
@@ -992,6 +1042,22 @@ module.exports = async (req, res) => {
                 message: `Tài khoản đã đạt giới hạn tối đa ${maxDevices}/${maxDevices} máy!`
             });
         }
+
+        const planLabel = realExpMs === null ? 'Vĩnh viễn' : 'Bản quyền Pro';
+        const usedSlots = devices.length + 1;
+        const loc = geo.location || geo.ip || 'N/A';
+        await notifyAdminChannels(db, {
+            title: `Kích hoạt bản quyền (${planLabel})`,
+            body: `${email}${customer.name ? ' - ' + customer.name : ''}\nMáy: ${machineName} (${loc}) • Slot ${usedSlots}/${maxDevices}`,
+            telegramText:
+                `[TTFL KÍCH HOẠT BẢN QUYỀN] ${email}${customer.name ? ' (' + customer.name + ')' : ''}\n` +
+                `• Gói: ${planLabel} • Slot máy: ${usedSlots}/${maxDevices}\n` +
+                `• Máy mới: ${machineName} (${loc})\n` +
+                `• Môi trường: CAD ${cadVersion || '?'} • TTFL ${pluginVersion || '?'}`,
+            channel: 'ttfl_license',
+            event: 'activate',
+            email
+        });
 
         const ticket = signTicket({
             plan: realExpMs === null ? 'lifetime' : 'pro',
