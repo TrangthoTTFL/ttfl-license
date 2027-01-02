@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>404: NOT_FOUND</title>
+    <title>TTFL Admin — Quản Lý Bản Quyền</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
     <style>
         :root {
@@ -29,21 +29,6 @@
         }
         .wrap { max-width: 900px; margin: 0 auto; padding: 16px; }
         .hidden { display: none !important; }
-
-        /* Blocked view (PC / trinh duyet ngoai app) */
-        .blocked-wrap {
-            min-height: 100vh;
-            background: #000;
-            color: #e5e7eb;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 24px;
-        }
-        .blocked-box { max-width: 420px; width: 100%; }
-        .blocked-title { font-size: 24px; font-weight: 700; margin-bottom: 10px; color: #fff; }
-        .blocked-sub { font-size: 14px; color: #9ca3af; line-height: 1.6; }
-        .blocked-code { font-family: monospace; font-size: 12px; color: #6b7280; margin-top: 16px; }
 
         /* Login */
         .login-wrap { min-height: 90vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -241,17 +226,8 @@
 </head>
 <body>
 
-    <!-- MÀN HÌNH CHẶN KHI MỞ TRÊN MÁY TÍNH / TRÌNH DUYỆT NGOÀI APP -->
-    <div id="blockedView" class="blocked-wrap hidden">
-        <div class="blocked-box">
-            <div class="blocked-title">This page doesn't exist</div>
-            <div class="blocked-sub">It may have been moved, removed, or never existed.</div>
-            <div class="blocked-code">404: NOT_FOUND</div>
-        </div>
-    </div>
-
-    <!-- MÀN HÌNH ĐĂNG NHẬP (MẶC ĐỊNH ẨN CHO TỚI KHI XÁC NHẬN ĐÚNG APP TTFL ADMIN) -->
-    <div id="loginView" class="login-wrap hidden">
+    <!-- MÀN HÌNH ĐĂNG NHẬP -->
+    <div id="loginView" class="login-wrap">
         <div class="login-box">
             <div class="login-title">TTFL ADMIN PRO</div>
             <div class="login-sub">Quản lý bản quyền AutoCAD PCCC</div>
@@ -516,27 +492,6 @@
     <div id="toast" class="toast hidden"></div>
 
 <script>
-    // CHẶN MỞ TRÊN MÁY TÍNH & TRÌNH DUYỆT NGOÀI — CHỈ CHẠY TRONG APP ANDROID TTFL ADMIN
-    const IS_TTFL_APK = (
-        typeof window.TtflAdminBridge !== 'undefined' &&
-        typeof window.TtflAndroidDownload !== 'undefined' &&
-        /Android/i.test(navigator.userAgent || '')
-    );
-
-    if (!IS_TTFL_APK) {
-        document.title = '404: NOT_FOUND';
-        ['loginView', 'appView', 'modalBg', 'trialModalBg', 'penaltyModalBg', 'banModalBg', 'deleteModalBg', 'toast']
-            .forEach((id) => { const el = document.getElementById(id); if (el) el.remove(); });
-        document.body.style.paddingBottom = '0';
-        const blk = document.getElementById('blockedView');
-        if (blk) blk.classList.remove('hidden');
-        throw new Error('Restricted');
-    } else {
-        document.title = 'TTFL Admin — Quản Lý Bản Quyền';
-        const blk = document.getElementById('blockedView');
-        if (blk) blk.remove();
-    }
-
     const STATE = {
         pwd: sessionStorage.getItem('ttfl_admin_pwd') || '',
         tab: 'customers',
@@ -787,7 +742,6 @@
         const soonMs = now + 7 * 86400000;
         const windowMs = (STATE.settings.concurrentWindowMinutes || 30) * 60 * 1000;
 
-        // ===== 1. TAB KHÁCH BẢN QUYỀN =====
         if (STATE.tab === 'customers') {
             const filtered = STATE.customers.filter((c) => {
                 const expMs = c.expiresAt ? new Date(c.expiresAt).getTime() : null;
@@ -877,7 +831,6 @@
             return;
         }
 
-        // ===== 2. TAB DÙNG THỬ =====
         if (STATE.tab === 'trials') {
             const filtered = STATE.trials.filter((t) => {
                 const expMs = t.expiresAt ? new Date(t.expiresAt).getTime() : 0;
@@ -933,7 +886,6 @@
             return;
         }
 
-        // ===== 3. TAB VI PHẠM (GOM GMAIL CHẠY SONG SONG) =====
         if (STATE.tab === 'violations') {
             const filteredV = STATE.violations.filter((v) => {
                 if (STATE.filter === 'live') return Boolean(v.isConcurrentNow);
@@ -1009,7 +961,6 @@
             return;
         }
 
-        // ===== 4. TAB CẤM HWID (BLACKLIST) =====
         if (!STATE.bannedHwids.length) {
             box.innerHTML = '<div class="empty">Chưa có thiết bị (HWID) nào trong danh sách cấm vĩnh viễn.</div>';
             return;
@@ -1033,7 +984,6 @@
             </div>`).join('');
     }
 
-    // ===== MODALS KHÁCH HÀNG =====
     function onExpiryModeChange() {
         $('mDateWrap').classList.toggle('hidden', $('mExpiryMode').value !== 'date');
     }
@@ -1142,7 +1092,6 @@
         }
     }
 
-    // ===== MODAL SỬA DÙNG THỬ =====
     function openTrialModal(id) {
         const t = STATE.trials.find((x) => x._id === id);
         if (!t) return;
@@ -1172,7 +1121,6 @@
         finally { $('btnSaveTrialModal').disabled = false; }
     }
 
-    // ===== MODAL PHẠT VI PHẠM (NẤC 3) =====
     function openPenaltyModal(id) {
         const c = STATE.customers.find((x) => x._id === id);
         if (!c) return;
@@ -1204,7 +1152,6 @@
         finally { $('btnConfirmPenalty').disabled = false; }
     }
 
-    // ===== MODAL CẤM HWID (NẤC 4) =====
     function openBanModal(hwid, email, machineName) {
         $('bmHwid').value = hwid || '';
         $('bmEmail').value = email || '';
@@ -1242,7 +1189,6 @@
         } catch (e) { showToast(e.message); }
     }
 
-    // ===== MODAL XÓA KHÁCH HÀNG (MẬT KHẨU LẦN 2) =====
     function deleteCustomer(id) {
         const c = STATE.customers.find((x) => x._id === id);
         if (!c) return;
@@ -1280,7 +1226,6 @@
         }
     }
 
-    // ===== HÀNH ĐỘNG NHANH =====
     async function adjustCustomerDays(id) {
         const input = prompt('Nhập số ngày muốn CỘNG hoặc TRỪ (VD: 30 để cộng, -10 để trừ):', '30');
         if (input === null) return;
@@ -1376,7 +1321,6 @@
         } catch (e) { showToast(e.message); }
     }
 
-    // ===== XUẤT EXCEL 4 SHEET =====
     async function exportExcel() {
         $('btnExport').disabled = true;
         try {
@@ -1490,10 +1434,7 @@
         }).catch(() => {
             STATE.pwd = '';
             sessionStorage.removeItem('ttfl_admin_pwd');
-            $('loginView').classList.remove('hidden');
         });
-    } else {
-        $('loginView').classList.remove('hidden');
     }
 </script>
 </body>
